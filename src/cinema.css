@@ -1,0 +1,128 @@
+/* One set of values for the whole page. Controls keep their Astryx styling. */
+:root{
+  /* colour: raspberry is the only accent, everything else is a neutral leaning towards it */
+  --rasp:#d42a5f;--night:#1c1117;--deep:#24151d;--plum:#35202d;--wine:#472538;--mist:#eadde3;--blush:#faf5f7;
+  /* grid: 12 columns, 4 on phones */
+  --cols:12;--gap:24px;--margin:72px;--nav:48px;
+  /* space */
+  --s1:4px;--s2:8px;--s3:16px;--s4:24px;--s5:48px;--s6:96px;
+  /* type: the first screen uses display, body and label */
+  --t-display:clamp(4.6rem,min(15vw,24svh),17rem);--t-title:clamp(3.25rem,6.2vw,7rem);--t-body:clamp(1.125rem,1.4vw,1.25rem);--t-label:.875rem;
+  /* motion */
+  --time:150ms;--ease:cubic-bezier(.2,.7,.2,1);
+}
+@media(max-width:900px){:root{--cols:4;--margin:20px;--t-display:min(25vw,15svh)}}
+html{background:var(--night)}
+body{overflow-x:clip}
+.big{font-size:var(--t-title);font-weight:700;line-height:.84;letter-spacing:-.05em;margin:0}
+.astryx-top-nav{padding-inline:var(--margin)!important}
+.hero,.block,.stats,.foot{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));column-gap:var(--gap);padding-inline:var(--margin)}
+:is(.hero,.panel,.stat,.foot,.party) :is(h1,h2,p){color:inherit;margin:0}
+.hero p,.panel p,.stat p,.foot p,.party p{font-size:var(--t-body);line-height:1.5}
+[data-depth]{will-change:transform}
+
+/* hero: far light, headline, dial, vignette, then the sentence and button */
+.hero{position:relative;isolation:isolate;overflow:clip;min-height:max(620px,calc(100svh - var(--nav)));background:var(--night);color:var(--blush);align-content:space-between;row-gap:var(--s5);padding-block:var(--s5)}
+.sky{position:absolute;z-index:-3;inset:-20% -10%}
+/* drawn at a quarter size, then scaled: soft light needs no detail */
+.beam{width:25%;height:25%;transform:scale(4);transform-origin:0 0;will-change:transform;background:
+  radial-gradient(38% 46% at 74% 50%,rgb(212 42 95/.55),transparent 72%),
+  conic-gradient(from 196deg at 46% -8%,transparent 0 6deg,rgb(250 225 235/.14) 14deg,transparent 27deg)}
+.hero h1{position:relative;z-index:-1;grid-column:1/-1;font:inherit}
+.hello{display:block;font-size:var(--t-body);font-weight:600;margin-bottom:var(--s4)}
+.hero h1 .big{display:block;font-size:var(--t-display)}
+.line{display:block;white-space:nowrap}.line i{display:inline-block;font-style:normal}
+.dial{position:absolute;z-index:0;left:calc(var(--margin) + (100% - 2*var(--margin) + var(--gap))*.5);right:0;bottom:0;height:96%;pointer-events:none}
+.dial canvas,.dial svg{position:absolute;inset:0;width:100%;height:100%}
+.dial canvas,.dial.ready svg{visibility:hidden}.dial.ready canvas{visibility:visible}
+.vignette{position:absolute;z-index:2;inset:0;pointer-events:none;background:radial-gradient(85% 90% at 58% 48%,transparent 55%,rgb(8 3 6/.62))}
+.lead{position:relative;z-index:3;grid-column:1/span 4;display:grid;gap:var(--s4);justify-items:start}
+
+/* colour blocks. Panels bleed to the edge of the screen; their text and inner edges sit on column lines */
+.block{background:var(--f);scroll-margin-top:var(--nav)}
+.panel{position:relative;isolation:isolate;overflow:clip;grid-column:1/span 4;margin-left:calc(-1*var(--margin));padding:var(--s6) 0 var(--s6) var(--margin);color:var(--on,#fff);min-height:min(560px,70vh);view-timeline:--panel}
+.panel::before{content:'';position:absolute;z-index:-2;inset:0;background:var(--p);transform-origin:0 0}
+.panel>div{position:sticky;top:calc(var(--nav) + var(--s6));display:grid;gap:var(--s4);padding-right:var(--s4)}
+.ghost{position:absolute;z-index:-1;right:-.06em;bottom:-.16em;font-size:calc(var(--t-display)*1.5);font-weight:700;line-height:.8;letter-spacing:-.07em;color:#000;opacity:.13;pointer-events:none;font-variant-numeric:tabular-nums}
+.field{grid-column:6/-1;padding-block:var(--s6);color:var(--color-text-primary);view-timeline:--field}
+.themed{display:contents}
+.stats{scroll-margin-top:var(--nav)}
+.stat{grid-column:span 4;overflow:clip;background:var(--p);color:var(--on,#fff);padding-block:var(--s5);margin-left:calc(-1*var(--gap));padding-left:var(--gap)}
+.stat:first-child{margin-left:calc(-1*var(--margin));padding-left:var(--margin)}.stat:last-child{margin-right:calc(-1*var(--margin))}
+.stat .big{display:block;font-size:var(--t-display);margin-block:var(--s4);font-variant-numeric:tabular-nums}
+.stat p:first-child{font-weight:600}
+.foot{background:var(--wine);color:#fff;padding-block:var(--s6);row-gap:var(--s4);overflow:clip}
+.foot .big{grid-column:1/-1;font-size:9vw;line-height:1;white-space:nowrap}
+.foot p:last-child{grid-column:1/span 6;max-width:58ch}
+.party{background:var(--rasp);color:#fff;display:grid;gap:var(--s4);justify-items:start;padding:var(--s5)}
+@media(max-width:900px){
+  .panel{grid-column:1/-1;margin-right:calc(-1*var(--margin));padding:var(--s5) var(--margin);min-height:0}.panel>div{position:static;padding-right:0}
+  .field{grid-column:1/-1;padding-block:var(--s5)}
+  .hero{min-height:max(680px,calc(100svh - var(--nav)));padding-block:var(--s4)}
+  .dial{left:auto;width:122vw;right:-34vw;height:53%;bottom:9%}
+  .vignette{background:linear-gradient(transparent 62%,rgb(8 3 6/.78) 90%)}
+  .lead{grid-column:1/-1;gap:var(--s3)}
+  .stat,.stat:first-child{grid-column:1/-1;margin-inline:calc(-1*var(--margin));padding:var(--s4) var(--margin);display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:var(--s3)}
+  .stat .big{grid-column:2;grid-row:1/3;margin-block:0}
+  .foot p:last-child{grid-column:1/-1}
+  .party{padding:var(--s4)}
+}
+
+/* reveals: the headline plays once on opening, everything below follows the scroll position */
+@keyframes letter{from{opacity:0;translate:0 .22em;filter:blur(8px)}}
+@keyframes rise{from{opacity:0;translate:0 var(--s5)}}
+@keyframes wipe{from{transform:scaleX(0)}}
+@keyframes grow{from{transform:scaleY(0)}}
+@media(prefers-reduced-motion:no-preference){
+  .line i{animation:letter .42s var(--ease) calc(var(--i)*30ms) both}
+  .lead>*{animation:rise .35s var(--ease) .62s both}.lead>:last-child{animation-delay:.84s}
+  @supports(animation-timeline:view()){
+    .panel::before{animation:wipe linear both;animation-timeline:--panel;animation-range:entry 0px entry 300px}
+    .panel h2,.panel p{animation:rise linear both;animation-timeline:--panel;animation-range:entry 90px entry 300px}
+    .panel p{animation-range:entry 150px entry 360px}
+    .rise,.stat>*,.foot p:last-child{animation:rise linear both;animation-timeline:view();animation-range:entry 0px entry 140px}
+    .stat:nth-child(2)>*{animation-range:entry 40px entry 180px}.stat:nth-child(3)>*{animation-range:entry 80px entry 220px}
+    .chart .recharts-bar{transform-box:fill-box;transform-origin:50% 100%;animation:grow linear both;animation-timeline:--field;animation-range:entry 200px entry 520px}
+  }
+}
+
+/* micro-interactions: one time, one curve */
+.day{cursor:pointer}
+.astryx-button,.astryx-token,.astryx-segmented-control-item,.day,.arrow{transition:background-color var(--time) var(--ease),border-color var(--time) var(--ease),color var(--time) var(--ease),scale var(--time) var(--ease),translate var(--time) var(--ease)}
+:is(.astryx-button,.astryx-token:has(button),.astryx-segmented-control-item,.day):active{scale:.97;transition-duration:0s}
+.arrow{display:inline-block}
+.astryx-top-nav a{text-decoration:underline 2px transparent;text-underline-offset:var(--s2);transition:text-decoration-color var(--time) var(--ease)}
+:is(a,button,input,[role=radio]):focus-visible{outline:2px solid var(--color-text-primary)!important;outline-offset:2px!important}
+.party :focus-visible{outline-color:#fff!important}
+@media(hover:hover){
+  .astryx-button:hover .arrow{translate:0 2px}
+  .astryx-top-nav a:hover{text-decoration-color:currentColor}
+  .day:not([data-state]):hover{background:var(--color-background-gray)!important;color:var(--color-text-primary)!important}
+  .day[data-state]:hover{border-color:var(--color-accent)!important;border-style:solid!important}
+}
+@media(prefers-reduced-motion:reduce){.astryx-button,.astryx-token,.day,.arrow{transition:none}:active{scale:none!important}.arrow{translate:none!important}}
+
+/* development only: press G on a local copy */
+.guide{position:fixed;inset:0;z-index:9999;pointer-events:none;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));column-gap:var(--gap);padding-inline:var(--margin)}
+.guide i{background:rgb(90 200 255/.22)}
+.astryx-top-nav-heading,.astryx-top-nav-heading a{padding-left:0!important;margin-left:0!important}
+@media(pointer:coarse){.astryx-token button{min-height:40px}.astryx-token:has(button){height:auto;padding-inline:var(--s3)}.astryx-collapsible-trigger{min-height:40px}.astryx-segmented-control-item{min-height:36px}}
+
+/* login, account */
+.gate{min-height:100svh}
+.gate .panel{min-height:100%}.gate .panel>div{top:var(--s6)}
+.form{display:grid;gap:var(--s4);width:calc((100% - 6*var(--gap))/7*4 + 3*var(--gap))}
+.form h2,.account h2{margin:0;font-size:2rem;font-weight:700;line-height:1.1;letter-spacing:-.03em;color:inherit}
+:is(.form,.account) p{margin:0;color:var(--color-text-primary);font-size:1rem;line-height:1.5;overflow-wrap:anywhere}
+:is(.form,.account) form{display:grid;gap:var(--s4);justify-items:start}:is(.form,.account) form>*{max-width:100%}
+.secret{width:100%;display:grid;gap:var(--s2);justify-items:start}
+.form form>:first-child{width:100%}
+.problem:empty{display:none}:is(.form,.account) .problem{font-weight:600}
+.links{display:flex;flex-wrap:wrap;gap:var(--s3) var(--s4)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.text-link{appearance:none;border:0;background:none;padding:var(--s1) 0;font:inherit;font-size:var(--t-label);color:var(--color-text-primary);text-decoration:underline 1px;text-underline-offset:var(--s1);cursor:pointer;transition:text-decoration-thickness var(--time) var(--ease)}
+.text-link:hover{text-decoration-thickness:2px}
+.account{display:grid;gap:var(--s4);padding:var(--s5);background:var(--plum);color:var(--blush)}
+.stat .streak-line{margin-top:var(--s2);font-size:var(--t-label);font-weight:400;line-height:1.5;max-width:30ch}
+@media(max-width:900px){.gate{align-content:start}.gate .panel{min-height:0}.form{width:100%}.account{padding:var(--s4)}.stat .big{grid-row:1/4!important}}
+@media(pointer:coarse){.text-link{min-height:40px}}

@@ -1,0 +1,48 @@
+# Murasaki Kiroku
+
+A daily goal record. Set your tasks for the month, mark them every day, and keep your streak.
+
+- Each day resets at 12 am IST.
+- You get 2 skips a month. A skip freezes your streak; without one, a missed day resets it.
+- A task left "On it" for more than 2 hours becomes Delayed. You can still finish it that day.
+
+Built with React, Vite, [Astryx](https://www.npmjs.com/package/@astryxdesign/core), Three.js and Supabase.
+
+## Accounts and access
+
+- **Login:** email and password through Supabase Auth, with email confirmation and password reset. This site never stores passwords.
+- **Access:** row level security in the database gives each person their own records and nobody else's. Signed-out visitors get nothing. See [the migration](supabase/migrations/20261231000000_records.sql).
+- **Sensitive actions:** changing the password or deleting the account asks for the current password. Deletion is also checked by the database.
+
+## Set it up
+
+You need Node.js 22 or later and a free [Supabase](https://supabase.com) project.
+
+1. In Supabase, open **SQL Editor**, paste in the whole [migration file](supabase/migrations/20261231000000_records.sql) and run it once.
+2. Under **Authentication**, in the email sign-in settings, keep **Confirm email** on and set the minimum password length to 10. Turn on **Secure password change**.
+3. Under **Authentication > URL Configuration**, set the Site URL to your site's address. Add these redirect URLs:
+   - `http://localhost:5173/**`
+   - your site's address followed by `**`
+4. Copy `.env.example` to `.env.local`. Fill in your project URL and **publishable** key. Never use the secret or `service_role` key: the build refuses it.
+5. Run `npm install`, then `npm run dev`.
+
+**Email limits:** Supabase's built-in email only reaches members of your Supabase team, about 2 messages an hour. Before other people sign up, add your own email provider under **Authentication > SMTP**.
+
+## Put it online
+
+The **Deploy** workflow builds the site for GitHub Pages. It only runs when you start it.
+
+1. In the repository, open **Settings > Pages** and choose **GitHub Actions** as the source.
+2. Under **Settings > Secrets and variables > Actions > Variables**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
+3. Open **Actions > Deploy** and choose **Run workflow**.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Runs the site on your computer. Press G to see the 12-column grid. |
+| `npm test` | Tests the streak rules, and the access rules on a real Postgres database. |
+| `npm run build` | Builds the site into `dist`. |
+| `npm run build:artifact` | Builds the version that runs as a private Claude page. |
+
+`tests/fake-supabase.mjs` is a stand-in for trying the login pages without a Supabase project. Never use it for a live site.
