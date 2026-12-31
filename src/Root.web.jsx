@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import App from './App.jsx';
 import Account from './Account.jsx';
 import { Login, NewPassword, Shell } from './Login.jsx';
-import { supabase, recordStore, link } from './store/supabase.js';
+import { supabase, recordStore, link, session as login } from './store/supabase.js';
 
 const Mine = ({ user }) => { const store = useMemo(() => recordStore(user.id), [user.id]); return <App store={store} account={<Account user={user} />} />; };
 
@@ -18,6 +18,7 @@ export default function Root() {
         if (link.used && !session) setNote(link.reset ? 'That reset link has expired, or was opened in a different browser. Ask for a new one here, then open it in this browser.' : 'That link has expired or was opened in a different browser. Your email may already be confirmed, so try signing in.');
         if (link.used || link.reset) { history.replaceState(null, '', location.pathname); setTimeout(() => setChecking(false), 1500); }
       }
+      if (event === 'SIGNED_OUT' && login.ended) { login.ended = false; setNote('Your login has expired. Sign in again to carry on.'); } else if (event === 'SIGNED_IN') setNote('');
       setUser(old => old?.id === session?.user?.id && old ? old : session?.user ?? null);
     });
     return () => data.subscription.unsubscribe();

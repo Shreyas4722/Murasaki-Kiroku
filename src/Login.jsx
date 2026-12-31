@@ -21,8 +21,8 @@ export const explain = e => SAY[e?.code] || (e?.name === 'AuthRetryableFetchErro
 
 export function Shell({ title, children }) {
   return (
-    <main className="block gate" style={{ '--f': 'var(--night)' }}>
-      <div className="panel" style={{ '--p': 'var(--wine)' }}><span className="ghost" aria-hidden="true">M</span><div><h1 className="big">Murasaki Kiroku</h1><p>{quoteFor(Days.today())}</p></div></div>
+    <main className="block gate" >
+      <div className="panel" ><span className="ghost" lang="ja" aria-hidden="true">紫</span><div><h1 className="big">Murasaki Kiroku</h1><p>{quoteFor(Days.today())}</p></div></div>
       <div className="field"><div className="form"><h2>{title}</h2>{children}</div></div>
     </main>
   );
@@ -54,10 +54,19 @@ export const Problem = ({ children }) => <p className="problem" role="alert">{ch
 
 export function Login({ note }) {
   const [mode, setMode] = useState('in'), [email, setEmail] = useState(''), [password, setPassword] = useState(''), [sent, setSent] = useState(''), w = useWork();
-  const go = m => { setMode(m); setPassword(''); setSent(''); w.setError(''); };
+  const [again, setAgain] = useState(false);
+  const go = m => { setMode(m); setPassword(''); setSent(''); setAgain(false); w.setError(''); };
   const mail = email.trim();
   const work = {
-    in: async () => (!mail || !password) ? 'Enter your email and password.' : (await supabase.auth.signInWithPassword({ email: mail, password })).error,
+    in: async () => {
+      if (!mail || !password) return 'Enter your email and password.';
+      const { error } = await supabase.auth.signInWithPassword({ email: mail, password }); setAgain(error?.code === 'email_not_confirmed'); return error;
+    },
+    again: async () => {
+      const { error } = await supabase.auth.resend({ type: 'signup', email: mail, options: { emailRedirectTo: home() } });
+      if (error) return error;
+      setSent('A new link is on its way. Open it in this browser.');
+    },
     up: async () => {
       if (!/^\S+@\S+\.\S+$/.test(mail)) return 'Check that email address.';
       if (password.length < MIN) return `Use at least ${MIN} characters for your password.`;
@@ -83,6 +92,7 @@ export function Login({ note }) {
         <Button type="submit" variant="primary" size="lg" label={T[1]} isLoading={w.busy} />
       </form>}
       <div className="links">
+        {again && !sent && <button type="button" className="text-link" onClick={w.run(work.again)}>Send the link again</button>}
         {mode !== 'in' && <button type="button" className="text-link" onClick={() => go('in')}>Back to sign in</button>}
         {mode === 'in' && <><button type="button" className="text-link" onClick={() => go('up')}>Create an account</button><button type="button" className="text-link" onClick={() => go('forgot')}>Forgot your password?</button></>}
       </div>

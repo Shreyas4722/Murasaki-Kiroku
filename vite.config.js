@@ -23,7 +23,7 @@ export default defineConfig(({ mode, command }) => {
     base: './', plugins: [react(), page],
     resolve: { alias: { '#root': at(`Root.${kind}.jsx`), '#three': at(`three.${kind}.js`) } },
     // The Claude page needs one plain script with its fonts inside it.
-    build: artifact ? { outDir: 'dist-artifact', assetsInlineLimit: 1e6, modulePreload: false, cssCodeSplit: false, chunkSizeWarningLimit: 2000, rollupOptions: { output: { format: 'iife', entryFileNames: 'app.js', assetFileNames: 'app[extname]' } } }
+    build: artifact ? { outDir: 'dist-artifact', assetsInlineLimit: 1e6, modulePreload: false, cssCodeSplit: false, chunkSizeWarningLimit: 2000, rollupOptions: { output: { format: 'iife', inlineDynamicImports: true, entryFileNames: 'app.js', assetFileNames: 'app[extname]' } } }
       : { chunkSizeWarningLimit: 2000 },
   };
 });
