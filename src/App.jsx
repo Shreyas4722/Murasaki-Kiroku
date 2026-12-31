@@ -16,6 +16,7 @@ import Journal from './Journal.jsx';
 import Achievements, { Crest } from './Achievements.jsx';
 import Focus from './Focus.jsx';
 import Settings from './Settings.jsx';
+import { useReminders } from './Schedule.jsx';
 import { BADGES } from './stats.js';
 import { plural } from './format.js';
 import { PRAISE, PUSH, pick } from './words.js';
@@ -23,7 +24,7 @@ const Statistics = lazy(() => import('./Statistics.jsx'));
 
 const NAV = [['', 'Home', HomeIcon], ['calendar', 'Calendar', CalendarDaysIcon], ['goals', 'Goals', FlagIcon], ['journal', 'Journal', BookOpenIcon], ['statistics', 'Statistics', ChartBarIcon], ['achievements', 'Achievements', TrophyIcon], ['settings', 'Settings', Cog6ToothIcon]];
 const PAGES = { '': Home, calendar: Calendar, goals: Goals, journal: Journal, statistics: Statistics, achievements: Achievements, settings: Settings, more: More };
-const where = () => { const [page = '', arg = ''] = location.hash.replace(/^#\/?/, '').split('/'); return { page: page === 'focus' || PAGES[page] ? page : '', arg }; };
+const where = () => { const [page = '', arg = '', sub = ''] = location.hash.replace(/^#\/?/, '').split('/'); return { page: page === 'focus' || PAGES[page] ? page : '', arg, sub }; };
 const Item = ({ to, label, Icon, on }) => <a href={'#/' + to} aria-current={on ? 'page' : undefined}><Icon aria-hidden="true" /><span>{label}</span></a>;
 function More() { return <Page title="More" kanji="他"><nav className="more c12" aria-label="More pages">{NAV.slice(4).map(([to, l, I]) => <Item key={to} to={to} label={l} Icon={I} />)}</nav></Page>; }
 
@@ -43,7 +44,7 @@ function celebrate() {
 export default function App({ store, account }) {
   const data = useGoals(store), { plans, logs, settings, ready, problem, merge, retry } = data;
   const [at, setAt] = useState(where), [, tick] = useState(0), [saving, setSaving] = useState(''), [failed, setFailed] = useState(''), [party, setParty] = useState(null);
-  const toast = useToast(), lock = useRef(false), first = useRef(true), latest = useRef(data); latest.current = data;
+  const toast = useToast(), lock = useRef(false), first = useRef(true), latest = useRef(data); latest.current = data; useReminders(latest);
   // Keeps the clock, the 2-hour limit and the midnight reset current.
   useEffect(() => {
     const t = () => { if (!document.hidden) tick(n => n + 1); }, i = setInterval(t, 15000), h = () => setAt(where());
@@ -72,7 +73,7 @@ export default function App({ store, account }) {
     return true;
   }
 
-  const props = { data, stats, today, arg: at.arg, saving, failed, setStatus, account }, View = PAGES[at.page];
+  const props = { data, stats, today, arg: at.arg, sub: at.sub, saving, failed, setStatus, account }, View = PAGES[at.page];
   const banner = problem && <div className="banner" role="alert"><p>{problem}</p><Button label="Try again" onClick={retry} /></div>;
   return (
     <>

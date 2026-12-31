@@ -5,7 +5,7 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 | Page | What it's for |
 |---|---|
 | Home | Today's date, progress ring, tasks, streak and recent activity |
-| Calendar | A heatmap of every day; choose one to see what you did |
+| Calendar | A heatmap of every day; choose one to see what you did. **Day schedule** shows the same day hour by hour |
 | Goals | Daily tasks with a category and difficulty, plus weekly goals |
 | Journal | A page a day, a weekly review and a monthly summary |
 | Statistics | Completion by day, week, month, category, difficulty and weekday |
@@ -13,6 +13,8 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 | Settings | Your name, six themes and your account |
 
 **Focus mode** shows one task and a timer, with an optional 25/5 Pomodoro.
+
+**Time blocking** is optional. Give a task a time for one day, every day or weekdays, drag it to move it, or let the site suggest free times. Overlaps give a warning. A time never changes a task's status or your streak, and reminders only appear while the site is open. No database update is needed.
 
 ## Rules
 

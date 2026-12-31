@@ -7,6 +7,8 @@ import useParallax from './useParallax.js';
 import { useLook } from './looks.js';
 import { Card, Empty, Heat, HeatKey, Loading, Meter, Pct, TaskCard, WeekBars, WeekGoals } from './parts.jsx';
 import { badges, monday, monthDays, perfectWeeks, rate } from './stats.js';
+import { blockOf } from './blocks.js';
+import { span } from './Schedule.jsx';
 import { fmt, plural } from './format.js';
 import { quoteFor, streakLine } from './words.js';
 
@@ -14,7 +16,7 @@ const N = '〇一二三四五六七八九'; const kan = n => (n >= 20 ? N[Math.f
 const hello = () => { const h = +new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }) % 24; return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 function DateTitle({ today, name }) {
   let i = 0; const lines = [fmt(today, { weekday: 'long' }), fmt(today, { day: 'numeric', month: 'long' })], hi = hello() + (name ? ', ' + name : '') + '.';
-  return <h1 tabIndex={-1} aria-label={`${hi} ${lines.join(' ')}`}><span aria-hidden="true"><span className="hello">{hi}</span>{lines.map((l, k) => <span className={k ? 'line big' : 'line'} key={l}>{[...l].map(c => <i key={i} style={{ '--i': i++ }}>{c === ' ' ? '\u00a0' : c}</i>)}</span>)}</span></h1>;
+  return <h1 tabIndex={-1} style={{ '--n': Math.max(...lines.map((l, k) => l.length * (k ? 1 : .5))) }} aria-label={`${hi} ${lines.join(' ')}`}><span aria-hidden="true"><span className="hello">{hi}</span>{lines.map((l, k) => <span className={k ? 'line big' : 'line'} key={l}>{[...l].map(c => <i key={i} style={{ '--i': i++ }}>{c === ' ' ? '\u00a0' : c}</i>)}</span>)}</span></h1>;
 }
 
 export default function Home({ data, stats, today, saving, failed, setStatus }) {
@@ -35,8 +37,9 @@ export default function Home({ data, stats, today, saving, failed, setStatus }) 
       </section>
       <div className="page home">
         <Card title="Today" w={7} side={ready && list.length > 0 && <p className="soft">{done} of {list.length} done. {hrs} h {mins} min left.</p>}>
-          {!ready ? <Loading /> : list.length ? <ul className="tasks">{list.map(t => <TaskCard key={t.id} task={t} rec={rec(t)} today={today} busy={saving === t.id} failed={failed === t.id} onSet={setStatus} />)}</ul>
+          {!ready ? <Loading /> : list.length ? <ul className="tasks">{list.map(t => <TaskCard key={t.id} task={t} rec={rec(t)} time={blockOf(plans, today, t.id) && span(blockOf(plans, today, t.id))} today={today} busy={saving === t.id} failed={failed === t.id} onSet={setStatus} />)}</ul>
             : <Empty title="Your month starts here." action={<Button label="Choose tasks" href="#/goals" />}>Create your first goal to begin building your streak.</Empty>}
+          {list.length > 0 && <a className="text-link" href={`#/calendar/${today}/day`}>{list.some(t => blockOf(plans, today, t.id)) ? 'Open today’s schedule' : 'Plan times for today'}</a>}
         </Card>
         <div className="c5 stack">
           <Card title="This week" side={<a className="text-link" href="#/journal/week">Weekly review</a>}><WeekBars days={stats.days} mon={monday(today)} today={today} /></Card>
