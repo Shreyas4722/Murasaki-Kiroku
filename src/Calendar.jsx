@@ -9,6 +9,8 @@ import { DAWN, END, blockOf, dayBlocks, dur, fill, gaps, isDone, nowMin, startFo
 import { eventsOn } from './events.js';
 import { ScheduleDialog, Timeline, span } from './Schedule.jsx';
 import { MonthPlan, PlanDialog, PlanList, Week, weekName } from './Planner.jsx';
+import { DayTime } from './Time.jsx';
+import { isSmall, spent } from './time.js';
 import { failure } from './useGoals.js';
 import { fmt, plural } from './format.js';
 
@@ -43,7 +45,7 @@ export default function Calendar({ data, stats, today, arg, sub }) {
       <Steps what={steps[0]} label={steps[1]} onStep={steps[2]} />
       <Button variant="primary" label="Schedule something" isDisabled={!ready} onClick={() => setAsk({ date: past ? today : sel })} /></>}>
       {!ready && view !== 'progress' ? <Card><Loading /></Card> : <>
-      {day && <Card w={7} title="Day schedule" side={<p className="soft">All times are IST</p>}><Timeline key={sel} data={data} date={sel} today={today} draft={draft || []} onAsk={setAsk} /></Card>}
+      {day && <Card w={7} title="Day schedule" side={<p className="soft">{spent(logs, sel).length ? 'Left: planned. Right: what you did. Times are IST' : 'All times are IST'}</p>}><Timeline key={sel} data={data} date={sel} today={today} draft={draft || []} onAsk={setAsk} /></Card>}
       {view === 'week' && <Card title="Week schedule" side={<p className="soft">All times are IST</p>}><Week data={data} mon={mon} today={today} onAsk={setAsk} onDay={d => { setSel(d); setView('day'); }} /></Card>}
       {view === 'month' && <Card title={fmt(m + '-01', { month: 'long' })}><MonthPlan data={data} m={m} sel={sel} today={today} onPick={setSel} /></Card>}
       {view === 'progress' && <Card w={7} title={fmt(m + '-01', { month: 'long' })} side={<p className="soft"><Pct v={r.pct} /> done, {stats.skips[m] || 0} of 2 skips used</p>}>
@@ -61,10 +63,12 @@ export default function Calendar({ data, stats, today, arg, sub }) {
           : day && loose.length > 0 && <div className="suggest"><Button label={tasks.length > loose.length ? 'Suggest times for the rest' : 'Suggest times'} onClick={suggest} /></div>}
         {day && <dl className="facts"><div><dt>Planned</dt><dd>{dur(total(blocks))}</dd></div><div><dt>Planned and done</dt><dd>{dur(total(blocks.filter(b => isDone(logs, sel, b))))}</dd></div>{!past && <div><dt>{sel === today ? 'Free until midnight' : 'Free, 06:00 to midnight'}</dt><dd>{dur(total(gaps(blocks, from, END)))}</dd></div>}</dl>}
         {!day && <button type="button" className="text-link" onClick={() => setView('day')}>Open day schedule</button>}
+        {isSmall(logs, sel) && <p>This was a Minimum Day, with smaller versions of your tasks.</p>}
         {stats.days[sel]?.state === 'skip' && <p>A skip was used, so your streak stayed frozen.</p>}
         {stats.days[sel]?.state === 'missed' && <p>No skips were left, so your streak started again.</p>}
         {sel <= today && <a className="text-link" href={'#/journal/' + sel}>{page ? 'Read this day’s page' : 'Write about this day'}</a>}
       </Card>}
+      {day && sel <= today && <DayTime key={sel} data={data} date={sel} today={today} />}
       {view === 'progress' && <Card title={y} side={<div className="card-side"><p className="soft">{yearSkips} of 24 skips used. Longest streak: {plural(stats.best, 'day')}.</p><Steps what="year" label={y} onStep={n => setSel(+y + n === +today.slice(0, 4) ? today : `${+y + n}-01-01`)} /></div>}>
         <Heat days={stats.days} from={y + '-01-01'} to={y + '-12-31'} today={today} sel={sel} onPick={setSel} label={`Activity in ${y}`} />
         <ul className="skips" aria-label="Skips used each month">{Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`).map(k => <li key={k}>{fmt(k + '-01', { month: 'short' })} <strong>{stats.skips[k] || 0}/2</strong></li>)}</ul>

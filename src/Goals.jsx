@@ -34,6 +34,13 @@ function Row({ task, taken, onChange, onRemove }) {
 
 const TABS = [['', 'Daily tasks'], ['big', 'Big goals'], ['week', 'Plan the week']];
 const Tabs = ({ at }) => <nav className="tabs" aria-label="Goals">{TABS.map(([k, l]) => <a key={k} href={'#/goals' + (k && '/' + k)} aria-current={at === k ? 'page' : undefined}>{l}</a>)}</nav>;
+// The smallest version that still counts, used on a Minimum Day.
+function Smaller({ task, onSave }) {
+  const [v, setV] = useState(task.min || ''); useEffect(() => setV(task.min || ''), [task.min]);
+  const save = () => { const n = v.trim(); if (n !== (task.min || '')) onSave(n || null); };
+  return <li data-cat={catOf(task)}><label htmlFor={'min-' + task.id}>{task.name}</label><input id={'min-' + task.id} className="input" maxLength={60} autoComplete="off" placeholder="Just 5 minutes" value={v} onChange={e => setV(e.target.value)} onBlur={save} onKeyDown={e => e.key === 'Enter' && e.target.blur()} /></li>;
+}
+
 export default function Goals({ data, today, arg }) {
   if (arg === 'big') return <Page title="Goals" kanji="目標" note="Where you are heading, broken into steps you can do." action={<Tabs at="big" />}><BigGoals data={data} today={today} /></Page>;
   if (arg === 'week') return <Page title="Goals" kanji="目標" note="Give the things that are waiting a day. None of this affects your streak." action={<Tabs at="week" />}><PlanWeek data={data} today={today} /></Page>;
@@ -52,7 +59,7 @@ function Daily({ data, today }) {
   const add = async items => {
     if (!ready || lock.current) return; lock.current = true; // one save at a time, so a double click can't add a task twice
     const from = which === 'now' ? Days.today() : m + '-01', tasks = {}, slots = {};
-    items.filter(x => !list.some(t => same(t.name, x.name))).forEach((x, i) => { const id = newId(), s = x.id && lastRepeat(plans[prev], x.id); if (s) slots[id] = { [from]: s }; tasks[id] = { name: x.name, cat: catOf(x), hard: levelOf(x), from, at: Date.now() + i }; });
+    items.filter(x => !list.some(t => same(t.name, x.name))).forEach((x, i) => { const id = newId(), s = x.id && lastRepeat(plans[prev], x.id); if (s) slots[id] = { [from]: s }; tasks[id] = { name: x.name, cat: catOf(x), hard: levelOf(x), ...(x.min && { min: x.min }), from, at: Date.now() + i }; });
     const ok = await guard(() => merge('plan-' + m, { tasks, ...(Object.keys(slots).length && { slots }) })); lock.current = false; return ok;
   };
   const submit = async () => {
@@ -79,6 +86,8 @@ function Daily({ data, today }) {
           {ideas.length > 0 && <div className="ideas"><p className="soft">Or pick from these:</p><div className="row">{ideas.map(x => <button type="button" className="chip" key={x.name} onClick={() => add([x])}>{x.name}</button>)}</div></div>}
         </>}
       </Card>
+      {ready && list.length > 0 && <Card title="For hard days"><p className="soft">Write the smallest version of each task that still counts. On a bad day, turn on Minimum Day from Home. Leave one empty and it stays the same size.</p>
+        <ul className="smaller">{list.map(t => <Smaller key={t.id} task={t} onSave={min => guard(() => merge('plan-' + m, { tasks: { [t.id]: { min } } }))} />)}</ul></Card>}
     </Page>
   );
 }

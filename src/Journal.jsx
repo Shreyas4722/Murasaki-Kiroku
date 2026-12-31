@@ -4,6 +4,8 @@ import { TextArea } from '@astryxdesign/core/TextArea';
 import Days from './days.js';
 import { Card, Loading, Meter, Page, Pct, Steps, WeekBars, WeekGoals } from './parts.jsx';
 import { FIELDS, MOODS, monday, month, week, written } from './stats.js';
+import { TimeTable } from './Time.jsx';
+import { compare } from './time.js';
 import { failure } from './useGoals.js';
 import { fmt, plural } from './format.js';
 
@@ -36,7 +38,7 @@ function DayPage({ day, saved, merge }) {
 
 function Week({ data, stats, today }) {
   const { plans, logs, journal, merge, ready } = data, here = monday(today), [mon, setMon] = useState(here);
-  const w = week(plans, logs, stats, mon), name = d => d ? fmt(d, { weekday: 'long' }) : '–', move = w.to === null ? null : w.to - w.from;
+  const w = week(plans, logs, stats, mon), name = d => d ? fmt(d, { weekday: 'long' }) : '–', move = w.to === null ? null : w.to - w.from, spentOn = compare(plans, logs, Array.from({ length: 7 }, (_, i) => Days.add(mon, i)).filter(d => d <= today));
   return (
     <Page title="Weekly review" kanji="週" note={`${fmt(mon, { day: 'numeric', month: 'long' })} to ${fmt(Days.add(mon, 6), { day: 'numeric', month: 'long' })}`} action={<><Tabs at="week" /><Steps what="week" label={mon === here ? 'This week' : fmt(mon, { day: 'numeric', month: 'short' })} stop={mon >= here} onStep={n => setMon(Days.add(mon, 7 * n))} /></>}>
       <Card w={5} title="Completed"><p className="num"><Pct v={w.pct} /></p><p className="soft">{w.total ? `${w.done} of ${w.total} tasks` : 'No finished days yet'}{w.skips ? `, ${plural(w.skips, 'skip')} used` : ''}</p></Card>
@@ -46,6 +48,7 @@ function Week({ data, stats, today }) {
         <div><dt>Most consistent</dt><dd>{w.cat ? `${w.cat.key}, ${w.cat.pct}%` : '–'}</dd></div>
         <div><dt>Streak</dt><dd>{move === null ? '–' : `${w.from} to ${w.to} ${w.to === 1 ? 'day' : 'days'}`}</dd></div></dl></Card>
       <Card w={7} title={mon === here ? 'Goals for next week' : 'Goals for the following week'}><WeekGoals key={mon} journal={journal} merge={merge} mon={Days.add(mon, 7)} ready={ready} /></Card>
+      {spentOn.length > 0 && <Card title={mon === here ? 'Your time so far this week' : 'Your time this week'}><TimeTable what="Category" rows={spentOn} /></Card>}
     </Page>
   );
 }

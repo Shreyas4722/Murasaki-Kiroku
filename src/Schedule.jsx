@@ -9,6 +9,7 @@ import { saveEvent } from './events.js';
 import { catOf } from './stats.js';
 import { failure } from './useGoals.js';
 import { DAWN, END, STEP, blockOf, clashes, clearBlock, dayBlocks, due, dur, findSlot, gaps, hm, lanes, mins, isDone, nowMin, setBlock, startFor, usual } from './blocks.js';
+import { spent } from './time.js';
 import { fmt } from './format.js';
 
 export const span = b => `${hm(b.start)}–${hm(b.end)}`;
@@ -81,9 +82,9 @@ export const blockState = (logs, d, today, b) => {
 };
 export function Timeline({ data, date, today, draft = [], onAsk }) {
   const { plans, logs, merge } = data, toast = useToast(), [early, setEarly] = useState(false), [drag, setDrag] = useState(null), grab = useRef(null), dragged = useRef(false);
-  const saved = dayBlocks(plans, date), now = date === today ? nowMin() : null, past = date < today;
+  const real = spent(logs, date), wide = real.length ? 78 : 100, saved = dayBlocks(plans, date), now = date === today ? nowMin() : null, past = date < today;
   const list = lanes([...saved.map(b => drag?.id === b.id ? { ...b, start: drag.start, end: drag.start + b.end - b.start } : b), ...draft.map(b => ({ ...b, draft: true }))].sort((a, b) => a.start - b.start || a.end - b.end));
-  const first = early ? 0 : Math.floor(Math.min(DAWN, now ?? DAWN, ...list.map(b => b.start)) / 60) * 60, top = m => y(m - first);
+  const first = early ? 0 : Math.floor(Math.min(DAWN, now ?? DAWN, ...list.map(b => b.start), ...real.map(e => e.start)) / 60) * 60, top = m => y(m - first);
   const open = past ? [] : gaps(list, now === null ? first : Math.max(first, now)).filter(g => g.end - g.start >= STEP);
   const pickGap = (e, g) => { let s = g.start; if (e.detail) { const at = g.start + (e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR * 60; s = Math.max(g.start, Math.floor(at / 30) * 30); } onAsk({ date, start: Math.min(END - STEP, Math.ceil(s / 5) * 5) }); };
   // Dragging is for a mouse or pen. On a touch screen a drag scrolls the page, and a tap opens the window.
@@ -108,10 +109,11 @@ export function Timeline({ data, date, today, draft = [], onAsk }) {
           {list.map(b => {
             const st = b.draft ? 'Suggested' : blockState(logs, date, today, b), Tag = past || b.draft ? 'div' : 'button';
             return <Tag key={b.id + (b.draft ? '-s' : '')} type={Tag === 'button' ? 'button' : undefined} className="block" data-cat={catOf(b.task)} data-st={st} data-short={b.end - b.start < 45 || undefined} data-drag={drag?.id === b.id || undefined}
-              style={{ top: top(b.start), height: y(b.end - b.start), left: `${b.lane / b.of * 100}%`, width: `${100 / b.of}%` }}
+              style={{ top: top(b.start), height: y(b.end - b.start), left: `${b.lane / b.of * wide}%`, width: `${wide / b.of}%` }}
               {...(Tag === 'button' && { onPointerDown: e => down(e, b), onPointerMove: move, onPointerUp: drop, onPointerCancel: () => { grab.current = null; setDrag(null); }, onClick: () => { if (!dragged.current) onAsk({ date, ...(b.event ? { event: b.id } : { id: b.id }) }); dragged.current = false; }, 'aria-label': `${b.task.name}, ${hm(b.start)} to ${hm(b.end)}, ${st}. Change time.` })}>
               <strong>{b.task.name}</strong><span>{span(b)}</span><span className="block-st">{st}</span></Tag>;
           })}
+          {real.map(e => <div key={e.id} className="real" data-cat={catOf(e)} style={{ top: top(e.start), height: Math.max(20, y(e.end - e.start)) }} title={`${e.name}: ${dur(e.min)} from ${hm(e.start)}`}><span className="sr">Actual: </span>{e.name}<span className="sr">, {dur(e.min)} from {hm(e.start)}</span></div>)}
           {now !== null && <div className="now" style={{ top: top(now) }} aria-hidden="true"><span>{hm(now)}</span></div>}
         </div>
       </div>

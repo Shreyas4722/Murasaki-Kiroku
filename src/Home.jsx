@@ -12,6 +12,9 @@ import { coming, eventsOn } from './events.js';
 import { PlanDialog, PlanList } from './Planner.jsx';
 import { QuickAdd } from './Someday.jsx';
 import { backlog } from './someday.js';
+import { isSmall, smallDays } from './time.js';
+import { failure } from './useGoals.js';
+import { useToast } from '@astryxdesign/core/Toast';
 import { blockOf } from './blocks.js';
 import { span } from './Schedule.jsx';
 import { fmt, plural } from './format.js';
@@ -31,7 +34,8 @@ export default function Home({ data, stats, today, saving, failed, setStatus }) 
   const ms = Days.untilReset(), hrs = Math.floor(ms / 36e5), mins = Math.floor(ms % 36e5 / 6e4), waiting = backlog(settings, plans, today).filter(x => !x.done).length, first = list.find(t => rec(t).started && !rec(t).done) || list.find(t => !rec(t).done);
   const main = !ready ? null : !list.length ? ['Create your first goal', '#/goals'] : all ? ['Write today’s page', '#/journal'] : ['Start focus', '#/focus/' + first.id];
   const also = eventsOn(plans, today), soon = coming(plans, Days.add(today, 1), 60, 4), [ask, setAsk] = useState(null);
-  const from = Days.add(monday(today), -25 * 7);
+  const from = Days.add(monday(today), -25 * 7), small = isSmall(logs, today), toast = useToast(), [turning, setTurning] = useState(false);
+  const setSmall = async () => { if (turning) return; setTurning(true); try { await merge('log-' + m, { small: { [today]: small ? null : Date.now() } }); } catch (e) { toast({ type: 'error', body: failure(e) }); } finally { setTurning(false); } };
   return (
     <>
       <section className="hero">
@@ -45,8 +49,10 @@ export default function Home({ data, stats, today, saving, failed, setStatus }) 
       <div className="page home">
         <div className="c7 stack">
         <Card title="Today" side={ready && list.length > 0 && <p className="soft">{done} of {list.length} done. {hrs} h {mins} min left.</p>}>
-          {!ready ? <Loading /> : list.length ? <ul className="tasks">{list.map(t => <TaskCard key={t.id} task={t} rec={rec(t)} time={blockOf(plans, today, t.id) && span(blockOf(plans, today, t.id))} today={today} busy={saving === t.id} failed={failed === t.id} onSet={setStatus} />)}</ul>
+          {!ready ? <Loading /> : list.length ? <ul className="tasks">{list.map(t => <TaskCard key={t.id} task={t} rec={rec(t)} time={blockOf(plans, today, t.id) && span(blockOf(plans, today, t.id))} today={today} busy={saving === t.id} failed={failed === t.id} onSet={setStatus} logs={logs} />)}</ul>
             : <Empty title="Your month starts here." action={<Button label="Choose tasks" href="#/goals" />}>Create your first goal to begin building your streak.</Empty>}
+          {ready && list.length > 0 && (small || !all) && <div className="hard-day" data-on={small || undefined}>{small ? <><p><strong>Minimum Day is on.</strong> The smaller versions are enough today, and your streak still counts. {smallDays(logs, m) > 1 && `You’ve used ${smallDays(logs, m)} this month.`}</p><button type="button" className="text-link" disabled={turning} onClick={setSmall}>Back to full tasks</button></>
+            : list.some(t => t.min) ? <><p>Hard day? Do the smaller versions instead.</p><button type="button" className="text-link" disabled={turning} onClick={setSmall}>Make it a Minimum Day</button></> : <><p>Hard days happen. Give your tasks smaller versions for them.</p><a className="text-link" href="#/goals">Set them up</a></>}</div>}
           {also.length > 0 && <div className="group"><h3 className="small-h">Also today</h3><PlanList items={also} data={data} today={today} onAsk={setAsk} /></div>}
           {list.length > 0 && <a className="text-link" href={`#/calendar/${today}/day`}>{list.some(t => blockOf(plans, today, t.id)) ? 'Open today’s schedule' : 'Plan times for today'}</a>}
         </Card>

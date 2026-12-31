@@ -4,15 +4,19 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 
 | Page | What it's for |
 |---|---|
-| Home | Today's date, progress ring, tasks, streak and recent activity |
+| Home | Today's date, progress ring, tasks, streak and recent activity. **Minimum Day** swaps your tasks for the smaller versions you chose |
 | Calendar | A heatmap of every day; choose one to see what you did. **Day**, **Week** and **Month** show your schedule |
 | Goals | **Daily tasks** with a category and difficulty, **Big goals** broken into milestones and steps, and **Plan the week** with your backlog |
 | Journal | A page a day, a weekly review and a monthly summary |
-| Statistics | Completion by day, week, month, category, difficulty and weekday |
+| Statistics | Your consistency score, patterns in your own records, planned against actual time, and completion by day, week, month, category, difficulty and weekday |
 | Achievements | Badges at 3, 7, 14, 30, 60 and 100 days |
 | Settings | Your name, six themes and your account |
 
-**Focus mode** shows one task and a timer, with an optional 25/5 Pomodoro.
+**Focus mode** shows one task and a timer, with an optional 25/5 Pomodoro. The time you focus is saved. Pauses and rests don't count, and leaving the page pauses the timer. You can also add time by hand in the calendar's **Day** view.
+
+**The consistency score** covers the last 30 days: tasks done (50), days with at least half your tasks done (25), scheduled things done (15) and weekly goals reached (10). A part with too little behind it is left out and the others share its weight. It appears after 7 days.
+
+**Patterns** need 21 days, and only appear when a difference is clearly larger than your usual ups and downs. They are worked out in your browser; nothing is sent anywhere.
 
 **Plans** are for anything outside your daily tasks: once, every week or every month, on any date up to five years ahead. They never affect your streak.
 

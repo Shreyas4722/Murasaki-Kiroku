@@ -7,6 +7,7 @@ import ActButton from './ActButton.jsx';
 import Days from './days.js';
 import { catOf, heat, levelOf, monday, span } from './stats.js';
 import { failure } from './useGoals.js';
+import { nameOn } from './time.js';
 import { clock, fmt } from './format.js';
 
 export const Blossom = p => <svg viewBox="0 0 40 40" aria-hidden="true" {...p}>{[0, 72, 144, 216, 288].map(a => <path key={a} transform={`rotate(${a} 20 20)`} d="M20 19C14.5 14 14 7 17.6 3.2L20 6l2.4-2.8C26 7 25.5 14 20 19Z" fill="currentColor" />)}<circle cx="20" cy="20" r="2.2" fill="var(--bg)" /></svg>;
@@ -24,13 +25,14 @@ export const Pct = ({ v }) => v === null ? '–' : <>{v}<small>%</small></>;
 // One small step backwards or forwards through days, weeks or months.
 export const Steps = ({ what, label, onStep, stop }) => <div className="steps"><Button isIconOnly variant="ghost" label={`Previous ${what}`} icon={<span aria-hidden="true">←</span>} onClick={() => onStep(-1)} /><strong aria-live="polite">{label}</strong><Button isIconOnly variant="ghost" label={`Next ${what}`} isDisabled={stop} icon={<span aria-hidden="true">→</span>} onClick={() => onStep(1)} /></div>;
 
-export function TaskCard({ task, rec, time, today, busy, failed, onSet }) {
+export function TaskCard({ task, rec, time, today, busy, failed, onSet, logs = {} }) {
+  const name = nameOn(logs, today, task);
   const st = Days.status(rec, today), done = !!rec.done, on = !done && !!rec.started;
   const note = busy ? 'Saving…' : failed ? 'Didn’t save. Try again.' : done ? `Done at ${clock(rec.done)}` : on ? `Started at ${clock(rec.started)}` : '';
   return (
     <li className="task" data-done={done || undefined} data-on={on || undefined}>
-      <button type="button" className="check" role="checkbox" aria-checked={done} aria-label={`${task.name}, done`} onClick={() => onSet(task.id, done ? 'undo' : 'done', today)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" /></svg></button>
-      <div className="task-text"><strong>{task.name}</strong><div className="meta"><span className="status" data-st={st}>{st}</span>{time && <span className="when">{time}</span>}<Cat task={task} /><Level task={task} /><span role="status">{note}</span></div></div>
+      <button type="button" className="check" role="checkbox" aria-checked={done} aria-label={`${name}, done`} onClick={() => onSet(task.id, done ? 'undo' : 'done', today)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" /></svg></button>
+      <div className="task-text"><strong>{name}</strong><div className="meta"><span className="status" data-st={st}>{st}</span>{time && <span className="when">{time}</span>}<Cat task={task} />{name !== task.name ? <span>Usually {task.name}</span> : <Level task={task} />}<span role="status">{note}</span></div></div>
       {!done && <div className="task-act"><button type="button" className="chip" aria-pressed={on} onClick={() => onSet(task.id, on ? 'pending' : 'on', today)}>On it</button><a className="chip" href={'#/focus/' + task.id}>Focus</a></div>}
     </li>
   );
