@@ -1,0 +1,78 @@
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '@astryxdesign/core/Button';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
+import { useToast } from '@astryxdesign/core/Toast';
+import ActButton from './ActButton.jsx';
+import Days from './days.js';
+import { Card, Empty, Loading, Page, WeekGoals } from './parts.jsx';
+import { CATS, catOf, levelOf, monday } from './stats.js';
+import { failure } from './useGoals.js';
+import { fmt, plural } from './format.js';
+import { IDEAS } from './words.js';
+
+const planned = (plans, m) => Object.entries(plans[m]?.tasks || {}).filter(([, t]) => !t.gone && !t.to).map(([id, t]) => ({ id, ...t })).sort((a, b) => a.at - b.at);
+const newId = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const Pick = ({ label, value, onChange, options }) => <select className="input pick" aria-label={label} value={value} onChange={e => onChange(e.target.value)}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
+const LEVEL = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']], CAT = CATS.map(c => [c, c]);
+
+function Row({ task, taken, onChange, onRemove }) {
+  const [name, setName] = useState(task.name), [armed, setArmed] = useState(false);
+  useEffect(() => setName(task.name), [task.name]);
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t); }, [armed]);
+  const save = () => { const n = name.trim(); if (!n || taken(n)) return setName(task.name); if (n !== task.name) onChange({ name: n }); };
+  return (
+    <li className="goal" data-cat={catOf(task)}>
+      <input className="input" aria-label={`Name of ${task.name}`} maxLength={60} value={name} onChange={e => setName(e.target.value)} onBlur={save} onKeyDown={e => e.key === 'Enter' && e.target.blur()} />
+      <Pick label={`Category of ${task.name}`} value={catOf(task)} options={CAT} onChange={cat => onChange({ cat })} /><Pick label={`Difficulty of ${task.name}`} value={levelOf(task)} options={LEVEL} onChange={hard => onChange({ hard })} />
+      <Button label={armed ? `Confirm removing ${task.name}` : `Remove ${task.name}`} variant={armed ? 'destructive' : 'ghost'} clickAction={() => armed ? onRemove() : setArmed(true)}>{armed ? 'Confirm' : 'Remove'}</Button>
+    </li>
+  );
+}
+
+export default function Goals({ data, today }) {
+  const { plans, journal, ready, merge } = data, now = today.slice(0, 7), next = Days.nextMonth(now);
+  const [which, setWhich] = useState('now'), [draft, setDraft] = useState(''), [cat, setCat] = useState('Personal'), [hard, setHard] = useState('medium'), [note, setNote] = useState(''), toast = useToast(), lock = useRef(false);
+  const m = which === 'next' ? next : now, list = planned(plans, m), prev = Days.prevMonth(m), old = planned(plans, prev), mon = monday(today);
+  // Keeps a half-typed task when the Claude page updates itself.
+  const live = useRef({}); live.current = { draft, which };
+  useEffect(() => { window.claude?.hot?.snapshot?.(() => live.current); window.claude?.hot?.ready?.(d => { if (d?.draft) setDraft(d.draft); if (d?.which) setWhich(d.which); }); }, []);
+
+  const guard = async work => { try { await work(); return true; } catch (e) { toast({ type: 'error', body: failure(e) }); return false; } };
+  const add = async items => {
+    if (!ready || lock.current) return; lock.current = true; // one save at a time, so a double click can't add a task twice
+    const from = which === 'now' ? Days.today() : m + '-01', tasks = {};
+    items.filter(x => !list.some(t => same(t.name, x.name))).forEach((x, i) => { tasks[newId()] = { name: x.name, cat: catOf(x), hard: levelOf(x), from, at: Date.now() + i }; });
+    const ok = await guard(() => merge('plan-' + m, { tasks })); lock.current = false; return ok;
+  };
+  const submit = async () => {
+    const name = draft.trim(); if (!name) return setNote('Type a task first.');
+    if (list.some(t => same(t.name, name))) return setNote(`“${name}” is already on this list.`);
+    setNote(''); const ok = await add([{ name, cat, hard }]); if (ok) setDraft(''); return ok;
+  };
+  const ideas = IDEAS.filter(x => !list.some(t => same(t.name, x.name)));
+  return (
+    <Page title="Goals" kanji="目標" note="Tasks repeat every day of the month. A new task counts from the day you add it." action={
+      <SegmentedControl label="Month to plan" value={which} onChange={v => { setWhich(v); setNote(''); }}><SegmentedControlItem value="now" label={fmt(now + '-01', { month: 'long' })} /><SegmentedControlItem value="next" label={fmt(next + '-01', { month: 'long' })} /></SegmentedControl>}>
+      <Card w={8} title={`Daily tasks for ${fmt(m + '-01', { month: 'long' })}`} side={list.length > 0 && <p className="soft">{plural(list.length, 'task')}</p>}>
+        {!ready ? <Loading /> : <>
+          {list.length ? <ul className="goal-list">{list.map(t => <Row key={t.id} task={t} taken={n => list.some(x => x.id !== t.id && same(x.name, n))}
+            onChange={x => guard(() => merge('plan-' + m, { tasks: { [t.id]: x } }))}
+            onRemove={() => guard(() => merge('plan-' + m, { tasks: { [t.id]: t.from >= Days.today() ? { gone: true } : { to: Days.today() } } }))} />)}</ul>
+            : <Empty title={which === 'now' ? 'Your month starts here.' : 'Nothing planned yet.'} action={old.length > 0 && <ActButton ok="Copied" label={`Copy ${plural(old.length, 'task')} from ${fmt(prev + '-01', { month: 'long' })}`} action={() => add(old)} />}>Create your first goal to begin building your streak.</Empty>}
+          <form className="goal add" onSubmit={e => e.preventDefault()}>
+            <input className="input" aria-label="New task" placeholder="25 push-ups" autoComplete="off" maxLength={60} value={draft} onChange={e => { setDraft(e.target.value); setNote(''); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
+            <Pick label="Category" value={cat} options={CAT} onChange={setCat} /><Pick label="Difficulty" value={hard} options={LEVEL} onChange={setHard} />
+            <ActButton variant="primary" label="Add task" ok="Added" action={submit} />
+          </form>
+          <p role="alert" className="note">{note}</p>
+          {ideas.length > 0 && <div className="ideas"><p className="soft">Or pick from these:</p><div className="row">{ideas.map(x => <button type="button" className="chip" key={x.name} onClick={() => add([x])}>{x.name}</button>)}</div></div>}
+        </>}
+      </Card>
+      <div className="c4 stack">
+        <Card title="This week"><WeekGoals journal={journal} merge={merge} mon={mon} ready={ready} /></Card>
+        <Card title="Next week"><WeekGoals journal={journal} merge={merge} mon={Days.add(mon, 7)} ready={ready} /></Card>
+      </div>
+    </Page>
+  );
+}

@@ -1,7 +1,9 @@
 /* The rules: IST days, task statuses, skips and streaks. No page code here. */
 const Days = (() => {
   const IST = 5.5 * 3600e3, DAY = 864e5, LATE = 2 * 3600e3, SKIPS = 2;
-  const key = ms => new Date(ms + IST).toISOString().slice(0, 10); // shifted by hand, so UTC reads as IST
+  // The date in India at a moment, whatever timezone the device is in.
+  const india = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const key = ms => { const p = Object.fromEntries(india.formatToParts(ms).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; };
   const today = () => key(Date.now());
   const utc = d => Date.parse(d + 'T00:00:00Z');
   const add = (d, n) => new Date(utc(d) + n * DAY).toISOString().slice(0, 10);
@@ -38,7 +40,7 @@ const Days = (() => {
       else if ((skips[m] || 0) < SKIPS) { state = 'skip'; skips[m] = (skips[m] || 0) + 1; frozen = true; }
       else { state = 'missed'; streak = 0; frozen = false; }
       best = Math.max(best, streak);
-      days[d] = { state, done, total };
+      days[d] = { state, done, total, streak };
     }
     return { days, skips, streak, best, frozen, first };
   }

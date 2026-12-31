@@ -1,5 +1,5 @@
 /* Test stand-in for Supabase's login and data API, backed by the real migration. Never use it for a live site.
-   GET /test/mail returns the last email link. POST /test/fail?on=1 makes saving fail. */
+   GET /test/mail returns the last email link, /test/expire ends every login. POST /test/fail?on=1 makes saving fail. */
 import http from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
 import { database } from './database.mjs';
@@ -27,6 +27,8 @@ async function route(req, url, body) {
     const [{ id }] = (await db.query('insert into auth.users (email) values ($1) returning id', [body.email])).rows, u = { id, email: body.email, password: body.password, confirmed: null };
     users.set(u.email, u); send(u, 'signup', url.searchParams.get('redirect_to'), body.code_challenge); return pub(u);
   }
+  if (p === '/test/expire') { sessions.clear(); return {}; }
+  if (p === '/auth/v1/resend') { const u = users.get(body.email); if (u && !u.confirmed) send(u, 'signup', url.searchParams.get('redirect_to'), body.code_challenge); return {}; }
   if (p === '/auth/v1/recover') { const u = users.get(body.email); if (u) send(u, 'recovery', url.searchParams.get('redirect_to'), body.code_challenge); return {}; }
   if (p === '/auth/v1/token') {
     const g = url.searchParams.get('grant_type');

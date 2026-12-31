@@ -1,28 +1,24 @@
-/* Plans and daily logs, from whichever store the build uses. Writes one change at a time. */
-import { useEffect, useRef, useState } from 'react';
+/* Plans, daily logs, journal pages and settings, from whichever store the build uses. Writes one change at a time. */
+import { useCallback, useEffect, useRef, useState } from 'react';
 
+const BLANK = { plans: {}, logs: {}, journal: {}, settings: {} }, KIND = { plan: 'plans', log: 'logs', journal: 'journal' };
 export default function useGoals(store) {
-  const [s, set] = useState({ plans: {}, logs: {}, ready: false, problem: '' });
+  const [s, set] = useState({ ...BLANK, ready: false, problem: '' }), [go, setGo] = useState(0);
   const queue = useRef(Promise.resolve());
   useEffect(() => {
     let dead = false;
     const patch = p => { if (!dead) set(o => ({ ...o, ...p })); };
-    const timer = setTimeout(() => patch({ problem: 'Your saved tasks haven’t loaded yet. Check your connection; this page keeps trying.' }), 10000);
+    const timer = setTimeout(() => patch({ problem: 'Your saved tasks haven’t loaded yet. Check your connection.' }), 10000);
     const off = store.open((rows, ready = true) => {
-      const plans = {}, logs = {};
-      for (const { id, data } of rows) {
-        if (id.startsWith('plan-')) plans[id.slice(5)] = data;
-        if (id.startsWith('log-')) logs[id.slice(4)] = data;
-      }
+      const all = { plans: {}, logs: {}, journal: {}, settings: {} };
+      for (const { id, data } of rows) { const i = id.indexOf('-'), k = KIND[id.slice(0, i)]; if (k) all[k][id.slice(i + 1)] = data; else if (id === 'settings') all.settings = data; }
       if (ready) clearTimeout(timer);
-      patch(ready ? { plans, logs, ready, problem: '' } : { plans, logs });
+      patch(ready ? { ...all, ready, problem: '' } : all);
     }, problem => { clearTimeout(timer); patch({ problem }); });
     return () => { dead = true; clearTimeout(timer); off(); };
-  }, [store]);
-  const merge = (id, data) => {
-    const p = queue.current.then(() => store.merge(id, data));
-    queue.current = p.catch(() => {});
-    return p;
-  };
-  return { ...s, merge };
+  }, [store, go]);
+  const merge = useCallback((id, data) => { const p = queue.current.then(() => store.merge(id, data)); queue.current = p.catch(() => {}); return p; }, [store]);
+  const retry = () => { set(o => ({ ...o, problem: '' })); setGo(n => n + 1); };
+  return { ...s, merge, retry };
 }
+export const failure = e => e?.code === '23514' ? 'This needs the latest database update. The README explains how to run it.' : 'That didn’t save. Check your connection, then try again.';

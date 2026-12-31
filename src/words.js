@@ -19,5 +19,5 @@ export const streakLine = (n, frozen, day) => frozen ? 'The ink is resting, not 
 
 export const PRAISE = ['Beautifully done!', 'That’s one for the record!', 'A clean stroke!', 'Written in ink!', 'You kept your word!', 'Strong finish!', 'Masterful!'];
 export const PUSH = ['Today’s page is richer for it.', 'You said you would, and you did.', 'The colour deepens with every day.', 'Carry that steady hand to the next one.', 'Small marks like this fill long scrolls.', 'You’re becoming someone who follows through.'];
-export const IDEAS = ['25 push-ups', 'Workout', 'Play the piano', 'Coding session', 'Studying', 'Reading', '30-minute walk', 'Meditation'];
+export const IDEAS = [['25 push-ups', 'Fitness', 'easy'], ['Workout', 'Fitness', 'hard'], ['Play the piano', 'Creative', 'medium'], ['Coding session', 'Work', 'hard'], ['Studying', 'Study', 'hard'], ['Reading', 'Study', 'easy'], ['30-minute walk', 'Health', 'easy'], ['Meditation', 'Health', 'easy']].map(([name, cat, hard]) => ({ name, cat, hard }));
 export const pick = a => a[Math.floor(Math.random() * a.length)];

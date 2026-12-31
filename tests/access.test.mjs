@@ -37,7 +37,14 @@ test('bad names, shapes and sizes are refused', async () => {
   await assert.rejects(save(a, 'plan-2027-13', {}), /check constraint/);
   await assert.rejects(save(a, 'anything', {}), /check constraint/);
   await assert.rejects(save(a, 'plan-2027-02', []), /check constraint/);
-  await assert.rejects(save(a, 'plan-2027-02', { x: 'y'.repeat(200001) }), /check constraint/);
+  await assert.rejects(save(a, 'plan-2027-02', { x: 'y'.repeat(500001) }), /check constraint/);
+});
+test('the journal and settings follow the same access rules', async () => {
+  await save(a, 'journal-2027-01', { days: { '2027-01-01': { mood: 4, note: 'private' } } });
+  await save(a, 'settings', { look: 'yoru' });
+  assert.equal((await as(b, `select * from public.records where id in ('settings', 'journal-2027-01')`)).length, 0);
+  await denied(as(null, `select * from public.records where id = 'settings'`));
+  await assert.rejects(save(a, 'settings-2', {}), /check constraint/);
 });
 test('deleting an account needs a fresh password and removes only that person', async () => {
   const del = amr => as({ ...a, amr }, 'select public.delete_account()');

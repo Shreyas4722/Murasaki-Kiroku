@@ -1,0 +1,60 @@
+/* The dashboard: today's date and progress, today's tasks, then how consistent you have been. */
+import { FireIcon, ShieldCheckIcon } from '@heroicons/react/24/solid';
+import { Button } from '@astryxdesign/core/Button';
+import Days from './days.js';
+import Dial from './Dial.jsx';
+import useParallax from './useParallax.js';
+import { useLook } from './looks.js';
+import { Card, Empty, Heat, HeatKey, Loading, Meter, Pct, TaskCard, WeekBars, WeekGoals } from './parts.jsx';
+import { badges, monday, monthDays, perfectWeeks, rate } from './stats.js';
+import { fmt, plural } from './format.js';
+import { quoteFor, streakLine } from './words.js';
+
+const N = '〇一二三四五六七八九'; const kan = n => (n >= 20 ? N[Math.floor(n / 10)] : '') + (n >= 10 ? '十' : '') + (n % 10 ? N[n % 10] : '');
+const hello = () => { const h = +new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }) % 24; return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+function DateTitle({ today, name }) {
+  let i = 0; const lines = [fmt(today, { weekday: 'long' }), fmt(today, { day: 'numeric', month: 'long' })], hi = hello() + (name ? ', ' + name : '') + '.';
+  return <h1 tabIndex={-1} aria-label={`${hi} ${lines.join(' ')}`}><span aria-hidden="true"><span className="hello">{hi}</span>{lines.map((l, k) => <span className={k ? 'line big' : 'line'} key={l}>{[...l].map(c => <i key={i} style={{ '--i': i++ }}>{c === ' ' ? '\u00a0' : c}</i>)}</span>)}</span></h1>;
+}
+
+export default function Home({ data, stats, today, saving, failed, setStatus }) {
+  const { plans, logs, journal, settings, ready, merge } = data, look = useLook(); useParallax();
+  const list = Days.tasksOn(plans, today), rec = t => Days.rec(logs, today, t.id), done = list.filter(t => rec(t).done).length, all = list.length > 0 && done === list.length;
+  const m = today.slice(0, 7), used = stats.skips[m] || 0, month = rate(stats.days, monthDays(m)), next = badges(stats.days).find(b => !b.on && b.n > stats.streak);
+  const ms = Days.untilReset(), hrs = Math.floor(ms / 36e5), mins = Math.floor(ms % 36e5 / 6e4), first = list.find(t => rec(t).started && !rec(t).done) || list.find(t => !rec(t).done);
+  const main = !ready ? null : !list.length ? ['Create your first goal', '#/goals'] : all ? ['Write today’s page', '#/journal'] : ['Start focus', '#/focus/' + first.id];
+  const from = Days.add(monday(today), -25 * 7);
+  return (
+    <>
+      <section className="hero">
+        {settings.calm !== true && <div className="ambient" aria-hidden="true"><i /><i /></div>}
+        <DateTitle today={today} name={settings.name} />
+        <Dial key={look} marks={list.length ? list.map(t => rec(t).done ? 'done' : rec(t).started ? 'on' : 'off') : ['none', 'none', 'none', 'none']} />
+        <span className="kanji-date" lang="ja" aria-hidden="true">{kan(+today.slice(5, 7))}月{kan(+today.slice(8))}日</span>
+        <div className="lead"><p>{quoteFor(today)}</p>{main && <Button variant="primary" size="lg" label={main[0]} href={main[1]} />}</div>
+      </section>
+      <div className="page home">
+        <Card title="Today" w={7} side={ready && list.length > 0 && <p className="soft">{done} of {list.length} done. {hrs} h {mins} min left.</p>}>
+          {!ready ? <Loading /> : list.length ? <ul className="tasks">{list.map(t => <TaskCard key={t.id} task={t} rec={rec(t)} today={today} busy={saving === t.id} failed={failed === t.id} onSet={setStatus} />)}</ul>
+            : <Empty title="Your month starts here." action={<Button label="Choose tasks" href="#/goals" />}>Create your first goal to begin building your streak.</Empty>}
+        </Card>
+        <div className="c5 stack">
+          <Card title="This week" side={<a className="text-link" href="#/journal/week">Weekly review</a>}><WeekBars days={stats.days} mon={monday(today)} today={today} /></Card>
+          <Card title="This week’s goals"><WeekGoals journal={journal} merge={merge} mon={monday(today)} ready={ready} /></Card>
+        </div>
+        <section className="streak c12" aria-label="Streak">
+          <div className="streak-main"><h2><FireIcon aria-hidden="true" data-on={(stats.streak > 0 && !stats.frozen) || undefined} />Current streak</h2><span className="num" key={stats.streak}>{stats.streak}</span><p>{stats.streak === 1 ? 'day' : 'days'} in a row{stats.frozen ? ', frozen by a skip' : ''}</p><p className="streak-line">{streakLine(stats.streak, stats.frozen, today)}</p>
+            {next && <div className="next"><Meter value={stats.streak / next.n * 100} label={`${stats.streak} of ${next.n} days`} /><p>{plural(next.n - stats.streak, 'day')} to the {next.name} badge</p></div>}</div>
+          <dl>
+            <div><dt>Longest streak</dt><dd>{stats.best}</dd><p>{stats.best === 1 ? 'day' : 'days'}</p></div>
+            <div><dt>This month</dt><dd><Pct v={month.pct} /></dd><p>{month.total ? `${month.done} of ${month.total} tasks` : 'Counts from your first full day'}</p></div>
+            <div><dt>Skips left</dt><dd className="shields"><span className="sr">{Days.SKIPS - used} of 2</span>{[0, 1].map(i => <ShieldCheckIcon key={i} aria-hidden="true" data-on={i < Days.SKIPS - used || undefined} />)}</dd><p>{Days.SKIPS - used} of 2, used automatically</p></div>
+            <div><dt>Perfect weeks</dt><dd>{perfectWeeks(stats.days)}</dd><p>Monday to Sunday, all done</p></div>
+          </dl>
+        </section>
+        <Card title="Last 26 weeks" side={<a className="text-link" href="#/calendar">Open calendar</a>}><Heat days={stats.days} from={from} to={today} today={today} onPick={d => { location.hash = '#/calendar/' + d; }} label="Activity in the last 26 weeks" /><HeatKey /></Card>
+        <p className="foot c12">Each day resets at 12 am IST. You get 2 skips a month, 24 a year. A skip freezes your streak; without one, a missed day resets it.</p>
+      </div>
+    </>
+  );
+}

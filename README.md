@@ -1,6 +1,20 @@
 # Murasaki Kiroku
 
-A daily goal record. Set your tasks for the month, mark them every day, and keep your streak.
+Your personal record of growth. Set your tasks for the month, mark them every day, and keep your streak.
+
+| Page | What it's for |
+|---|---|
+| Home | Today's date, progress ring, tasks, streak and recent activity |
+| Calendar | A heatmap of every day; choose one to see what you did |
+| Goals | Daily tasks with a category and difficulty, plus weekly goals |
+| Journal | A page a day, a weekly review and a monthly summary |
+| Statistics | Completion by day, week, month, category, difficulty and weekday |
+| Achievements | Badges at 3, 7, 14, 30, 60 and 100 days |
+| Settings | Your name, six themes and your account |
+
+**Focus mode** shows one task and a timer, with an optional 25/5 Pomodoro.
+
+## Rules
 
 - Each day resets at 12 am IST.
 - You get 2 skips a month. A skip freezes your streak; without one, a missed day resets it.
@@ -18,7 +32,7 @@ Built with React, Vite, [Astryx](https://www.npmjs.com/package/@astryxdesign/cor
 
 You need Node.js 22 or later and a free [Supabase](https://supabase.com) project.
 
-1. In Supabase, open **SQL Editor**, paste in the whole [migration file](supabase/migrations/20261231000000_records.sql) and run it once.
+1. In Supabase, open **SQL Editor**, run both files in [supabase/migrations](supabase/migrations), oldest first. If your site is already set up, run only [the journal and settings update](supabase/migrations/20270101000000_journal_settings.sql). It keeps your existing data.
 2. Under **Authentication**, in the email sign-in settings, keep **Confirm email** on and set the minimum password length to 10. Turn on **Secure password change**.
 3. Under **Authentication > URL Configuration**, set the Site URL to your site's address. Add these redirect URLs:
    - `http://localhost:5173/**`
