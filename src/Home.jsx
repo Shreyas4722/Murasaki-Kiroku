@@ -14,7 +14,7 @@ const N = '〇一二三四五六七八九'; const kan = n => (n >= 20 ? N[Math.f
 const hello = () => { const h = +new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }) % 24; return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 function DateTitle({ today, name }) {
   let i = 0; const lines = [fmt(today, { weekday: 'long' }), fmt(today, { day: 'numeric', month: 'long' })], hi = hello() + (name ? ', ' + name : '') + '.';
-  return <h1 tabIndex={-1} aria-label={`${hi} ${lines.join(' ')}`}><span aria-hidden="true"><span className="hello">{hi}</span>{lines.map((l, k) => <span className={k ? 'line big' : 'line'} key={l}>{[...l].map(c => <i key={i} style={{ '--i': i++ }}>{c === ' ' ? '\u00a0' : c}</i>)}</span>)}</span></h1>;
+  return <h1 tabIndex={-1} style={{ '--n': Math.max(...lines.map((l, k) => l.length * (k ? 1 : .5))) }} aria-label={`${hi} ${lines.join(' ')}`}><span aria-hidden="true"><span className="hello">{hi}</span>{lines.map((l, k) => <span className={k ? 'line big' : 'line'} key={l}>{[...l].map(c => <i key={i} style={{ '--i': i++ }}>{c === ' ' ? '\u00a0' : c}</i>)}</span>)}</span></h1>;
 }
 
 export default function Home({ data, stats, today, saving, failed, setStatus }) {
