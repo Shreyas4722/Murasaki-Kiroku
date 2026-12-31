@@ -39,6 +39,16 @@ test('bad names, shapes and sizes are refused', async () => {
   await assert.rejects(save(a, 'plan-2027-02', []), /check constraint/);
   await assert.rejects(save(a, 'plan-2027-02', { x: 'y'.repeat(500001) }), /check constraint/);
 });
+test('time blocks save, repeat, move and clear through the database', async () => {
+  const { blockOf, clearBlock, setBlock } = await import('../src/blocks.js'), d = '2028-01-05', id = 'plan-2028-01';
+  let p = { '2028-01': (await save(a, id, { tasks: { t: { name: 'Study', from: '2028-01-01', at: 0 } } }))[0].data };
+  const put = async x => { p = { '2028-01': (await save(a, id, x))[0].data }; }, start = day => blockOf(p, day, 't')?.start ?? null;
+  await put(setBlock(p, d, 't', { start: 540, end: 600 })); await put(setBlock(p, '2028-01-03', 't', { start: 420, end: 480 }, 'all'));
+  assert.deepEqual([start('2028-01-02'), start('2028-01-03'), start(d)], [null, 420, 420]);
+  await put(clearBlock(p, d, 't')); assert.deepEqual([start(d), start('2028-01-06')], [null, 420]);
+  await put(setBlock(p, d, 't', { start: 900, end: 960 })); await put(clearBlock(p, '2028-01-10', 't', true));
+  assert.deepEqual([start(d), start('2028-01-09'), start('2028-01-10'), p['2028-01'].tasks.t.name], [900, 420, null, 'Study']);
+});
 test('the journal and settings follow the same access rules', async () => {
   await save(a, 'journal-2027-01', { days: { '2027-01-01': { mood: 4, note: 'private' } } });
   await save(a, 'settings', { look: 'yoru' });

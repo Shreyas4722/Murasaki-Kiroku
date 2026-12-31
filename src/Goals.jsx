@@ -7,6 +7,7 @@ import Days from './days.js';
 import { Card, Empty, Loading, Page, WeekGoals } from './parts.jsx';
 import { CATS, catOf, levelOf, monday } from './stats.js';
 import { failure } from './useGoals.js';
+import { lastRepeat } from './blocks.js';
 import { fmt, plural } from './format.js';
 import { IDEAS } from './words.js';
 
@@ -41,9 +42,9 @@ export default function Goals({ data, today }) {
   const guard = async work => { try { await work(); return true; } catch (e) { toast({ type: 'error', body: failure(e) }); return false; } };
   const add = async items => {
     if (!ready || lock.current) return; lock.current = true; // one save at a time, so a double click can't add a task twice
-    const from = which === 'now' ? Days.today() : m + '-01', tasks = {};
-    items.filter(x => !list.some(t => same(t.name, x.name))).forEach((x, i) => { tasks[newId()] = { name: x.name, cat: catOf(x), hard: levelOf(x), from, at: Date.now() + i }; });
-    const ok = await guard(() => merge('plan-' + m, { tasks })); lock.current = false; return ok;
+    const from = which === 'now' ? Days.today() : m + '-01', tasks = {}, slots = {};
+    items.filter(x => !list.some(t => same(t.name, x.name))).forEach((x, i) => { const id = newId(), s = x.id && lastRepeat(plans[prev], x.id); if (s) slots[id] = { [from]: s }; tasks[id] = { name: x.name, cat: catOf(x), hard: levelOf(x), from, at: Date.now() + i }; });
+    const ok = await guard(() => merge('plan-' + m, { tasks, ...(Object.keys(slots).length && { slots }) })); lock.current = false; return ok;
   };
   const submit = async () => {
     const name = draft.trim(); if (!name) return setNote('Type a task first.');

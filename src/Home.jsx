@@ -7,6 +7,8 @@ import useParallax from './useParallax.js';
 import { useLook } from './looks.js';
 import { Card, Empty, Heat, HeatKey, Loading, Meter, Pct, TaskCard, WeekBars, WeekGoals } from './parts.jsx';
 import { badges, monday, monthDays, perfectWeeks, rate } from './stats.js';
+import { blockOf } from './blocks.js';
+import { span } from './Schedule.jsx';
 import { fmt, plural } from './format.js';
 import { quoteFor, streakLine } from './words.js';
 
@@ -35,8 +37,9 @@ export default function Home({ data, stats, today, saving, failed, setStatus }) 
       </section>
       <div className="page home">
         <Card title="Today" w={7} side={ready && list.length > 0 && <p className="soft">{done} of {list.length} done. {hrs} h {mins} min left.</p>}>
-          {!ready ? <Loading /> : list.length ? <ul className="tasks">{list.map(t => <TaskCard key={t.id} task={t} rec={rec(t)} today={today} busy={saving === t.id} failed={failed === t.id} onSet={setStatus} />)}</ul>
+          {!ready ? <Loading /> : list.length ? <ul className="tasks">{list.map(t => <TaskCard key={t.id} task={t} rec={rec(t)} time={blockOf(plans, today, t.id) && span(blockOf(plans, today, t.id))} today={today} busy={saving === t.id} failed={failed === t.id} onSet={setStatus} />)}</ul>
             : <Empty title="Your month starts here." action={<Button label="Choose tasks" href="#/goals" />}>Create your first goal to begin building your streak.</Empty>}
+          {list.length > 0 && <a className="text-link" href={`#/calendar/${today}/day`}>{list.some(t => blockOf(plans, today, t.id)) ? 'Open today’s schedule' : 'Plan times for today'}</a>}
         </Card>
         <div className="c5 stack">
           <Card title="This week" side={<a className="text-link" href="#/journal/week">Weekly review</a>}><WeekBars days={stats.days} mon={monday(today)} today={today} /></Card>
