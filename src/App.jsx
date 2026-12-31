@@ -15,6 +15,7 @@ import Goals from './Goals.jsx';
 import Journal from './Journal.jsx';
 import Achievements, { Crest } from './Achievements.jsx';
 import Garden from './Garden.jsx';
+import Music from './Music.jsx';
 import Focus from './Focus.jsx';
 import Settings from './Settings.jsx';
 import { useReminders } from './Schedule.jsx';
@@ -86,6 +87,7 @@ export default function App({ store, account }) {
         <main id="main">{banner}<div className="view" key={at.page}><Suspense fallback={<div className="page"><Loading /></div>}><View {...props} /></Suspense></div></main>
         <nav className="dock" aria-label="Main">{NAV.slice(0, 4).map(([to, l, I]) => <Item key={to} to={to} label={l} Icon={I} on={at.page === to} />)}<Item to="more" label="More" Icon={EllipsisHorizontalIcon} on={['more', 'garden', 'statistics', 'achievements', 'settings'].includes(at.page)} /></nav>
       </div>}
+      <Music data={data} page={at.page} />
       <Dialog isOpen={!!party} onOpenChange={o => !o && setParty(null)} width={560} padding={0}>
         {party && <div className="party">{party.badge && <Crest n={party.badge[0]} on />}<h2>{party.badge ? `${party.badge[1]} unlocked` : 'You did it all.'}</h2><p>{party.text}</p><Button label="Keep going" onClick={() => setParty(null)} /></div>}
       </Dialog>

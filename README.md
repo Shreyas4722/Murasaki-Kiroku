@@ -9,6 +9,7 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 | Goals | **Daily tasks** with a category and difficulty, **Big goals** broken into milestones and steps, and **Plan the week** with your backlog |
 | Journal | A page a day, a weekly review and a monthly summary |
 | Garden | A pixel art garden that wakes up as you focus, with an album of earlier months |
+| Music | Garden sounds made in the browser (stream, rain, wind, crickets, koto notes) and your own YouTube links. Open it from Garden or Focus |
 | Statistics | Your consistency score, patterns in your own records, planned against actual time, and completion by day, week, month, category, difficulty and weekday |
 | Achievements | Badges at 3, 7, 14, 30, 60 and 100 days |
 | Settings | Your name, six themes and your account |
@@ -16,6 +17,8 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 **Focus mode** shows one task and a timer, with an optional 25/5 Pomodoro. The time you focus is saved. Pauses and rests don't count, and leaving the page pauses the timer. You can also add time by hand in the calendar's **Day** view.
 
 **The garden** starts dark each month and wakes in 14 parts over 20 hours of focus. Only the focus timer grows it, and it is worked out from your saved sessions, so nothing extra is stored. Tap a part to see which session woke it. Each firefly is a day of your streak, up to 30. In summer and autumn the old tree turns green, then orange. The picture was made with AI for this project.
+
+**Music** is off until you press play. The garden sounds are made in code, so there are no audio files or licences. YouTube links play in YouTube's own player, in its privacy-enhanced mode: only the video or playlist id is saved, the player stays visible, and YouTube is contacted only when you play a link.
 
 **The consistency score** covers the last 30 days: tasks done (50), days with at least half your tasks done (25), scheduled things done (15) and weekly goals reached (10). A part with too little behind it is left out and the others share its weight. It appears after 7 days.
 

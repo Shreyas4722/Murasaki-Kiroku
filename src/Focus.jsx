@@ -6,8 +6,9 @@ import Days from './days.js';
 import { useToast } from '@astryxdesign/core/Toast';
 import { Cat, Level, Loading } from './parts.jsx';
 import Scene from './Scene.jsx';
+import { tell } from './Music.jsx';
 import { toNext } from './Garden.jsx';
-import { PARTS, cap, grow } from './garden.js';
+import { PARTS, awake, cap, grow } from './garden.js';
 import { catOf } from './stats.js';
 import { failure } from './useGoals.js';
 import { dur, nowMin } from './blocks.js';
@@ -56,6 +57,8 @@ export default function Focus({ data, stats, today, arg, setStatus, saving, fail
   // The garden grows while you watch: the month so far, plus the minutes of the session that is running.
   const m = today.slice(0, 7), past = grow(logs, m, mine.sid).min, grown = past + (mine.sid ? Math.max(0, focused(mine, Date.now()) - (mine.off || 0)) / 6e4 : 0), whole = past + (mine.sid ? minutes(mine, Date.now()) : 0);
   const before = whole - minutes({ ...mine, off: 0 }, Date.now()), woke = finishedParts(before, whole);
+  const up = awake(grown), was = useRef(null);
+  useEffect(() => { if (!ready) return; const o = was.current; if (o && o.sid === mine.sid && up > o.up) tell('wake'); was.current = { sid: mine.sid, up }; }, [up, mine.sid, ready]);
   const next = open.find(t => t.id !== id), finished = won === id || (rec.done && !won);
   return (
     <main className="focus" data-rest={mode === 'pomo' && p.rest && !finished ? true : undefined}>
@@ -68,7 +71,7 @@ export default function Focus({ data, stats, today, arg, setStatus, saving, fail
         <h1 tabIndex={-1} ref={title}>{nameOn(logs, today, task)}</h1>
         {finished ? <><p role="status">{next ? 'Done. One stroke closer.' : 'Done. That was the last one today.'}{minutes({ ...mine, off: 0 }, Date.now()) > 0 && ` You focused for ${dur(minutes({ ...mine, off: 0 }, Date.now()))}.`}</p>{woke.length > 0 && <p className="woke">{cap(woke.join(woke.length > 2 ? ', ' : ' and '))} woke up in your garden.</p>}{next ? <Button variant="primary" size="lg" label={`Next: ${nameOn(logs, today, next)}`} href={'#/focus/' + next.id} /> : <Button variant="primary" size="lg" label="Write today’s page" href="#/journal" />}</> : <>
           <div className="meta"><Cat task={task} /><Level task={task} /><span>{toNext(grown)}</span></div>
-          <div className="row"><Button variant="primary" size="lg" label="Mark as done" isLoading={saving === id} onClick={finish} /><Button size="lg" label={mine.run ? 'Pause' : 'Resume'} onClick={() => { if (!mine.run) return keep(mine.sid ? resume(mine) : fresh(c, task, today)); keep(pause(mine)); save.current(live.current, true); }} /></div>
+          <div className="row"><Button variant="primary" size="lg" label="Mark as done" isLoading={saving === id} onClick={finish} /><Button size="lg" label={mine.run ? 'Pause' : 'Resume'} onClick={() => { tell('timer', !mine.run); if (!mine.run) return keep(mine.sid ? resume(mine) : fresh(c, task, today)); keep(pause(mine)); save.current(live.current, true); }} /></div>
           <SegmentedControl label="Timer" value={mode} onChange={m => keep({ ...c, mode: m })}><SegmentedControlItem value="up" label="Count up" /><SegmentedControlItem value="pomo" label="Pomodoro 25/5" /></SegmentedControl>
           <p role="alert" className="note">{failed === id ? 'That didn’t save. Try again.' : ''}</p></>}
       </div>}

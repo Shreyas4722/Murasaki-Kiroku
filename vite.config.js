@@ -14,7 +14,7 @@ export default defineConfig(({ mode, command }) => {
   const artifact = mode === 'artifact', env = loadEnv(mode, process.cwd(), 'VITE_');
   if (!artifact) checkKey(env.VITE_SUPABASE_PUBLISHABLE_KEY);
   const api = env.VITE_SUPABASE_URL ? new URL(env.VITE_SUPABASE_URL).origin : '';
-  const csp = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:", `connect-src 'self' ${api} ${api.replace(/^http/, 'ws')}`.trim(), "object-src 'none'", "base-uri 'none'", "form-action 'self'"].join('; ');
+  const csp = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:", `connect-src 'self' ${api} ${api.replace(/^http/, 'ws')}`.trim(), "frame-src https://www.youtube-nocookie.com", "object-src 'none'", "base-uri 'none'", "form-action 'self'"].join('; ');
   const page = { name: 'page', enforce: 'post', transformIndexHtml: h =>
     artifact ? h.replace(/type="module" crossorigin/g, 'defer').replace(/ crossorigin/g, '')
       : command === 'build' ? h.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${csp}">\n<meta name="referrer" content="strict-origin-when-cross-origin">`) : h };
