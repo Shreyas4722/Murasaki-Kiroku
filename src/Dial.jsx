@@ -96,7 +96,8 @@ function build(T, host, hero, [BODY, RIM, LIT, METAL]) {
   const size = () => {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
     gl.setSize(w, h, false); cam.aspect = w / h; const f = 2 * Math.tan(12 * Math.PI / 180);
-    cam.position.set(0, .5, Math.max(4.9 / f, 5.3 / (f * cam.aspect))); cam.lookAt(0, -.12, 0); cam.updateProjectionMatrix(); dirty = true; wake();
+    // On phones the whole base is in view. On wider screens it runs off the bottom of the hero.
+    const whole = innerWidth <= 700; cam.position.set(0, .5, Math.max((whole ? 5.7 : 4.9) / f, 5.3 / (f * cam.aspect))); cam.lookAt(0, whole ? -.36 : -.12, 0); cam.updateProjectionMatrix(); dirty = true; wake();
   };
   const ro = new ResizeObserver(size); ro.observe(host);
   const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; dirty = true; wake(); }); io.observe(hero);

@@ -34,6 +34,7 @@ export default function Home({ data, stats, today, saving, failed, setStatus }) 
     <>
       <section className="hero">
         {settings.calm !== true && <div className="ambient" aria-hidden="true"><i /><i /></div>}
+        <div className="room" aria-hidden="true"><i /></div>
         <DateTitle today={today} name={settings.name} />
         <Dial key={look} marks={list.length ? list.map(t => rec(t).done ? 'done' : rec(t).started ? 'on' : 'off') : ['none', 'none', 'none', 'none']} />
         <span className="kanji-date" lang="ja" aria-hidden="true">{kan(+today.slice(5, 7))}月{kan(+today.slice(8))}日</span>
