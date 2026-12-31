@@ -1,4 +1,5 @@
 /* The dashboard: today's date and progress, today's tasks, then how consistent you have been. */
+import { useState } from 'react';
 import { FireIcon, ShieldCheckIcon } from '@heroicons/react/24/solid';
 import { Button } from '@astryxdesign/core/Button';
 import Days from './days.js';
@@ -7,6 +8,8 @@ import useParallax from './useParallax.js';
 import { useLook } from './looks.js';
 import { Card, Empty, Heat, HeatKey, Loading, Meter, Pct, TaskCard, WeekBars, WeekGoals } from './parts.jsx';
 import { badges, monday, monthDays, perfectWeeks, rate } from './stats.js';
+import { coming, eventsOn } from './events.js';
+import { PlanDialog, PlanList } from './Planner.jsx';
 import { blockOf } from './blocks.js';
 import { span } from './Schedule.jsx';
 import { fmt, plural } from './format.js';
@@ -25,6 +28,7 @@ export default function Home({ data, stats, today, saving, failed, setStatus }) 
   const m = today.slice(0, 7), used = stats.skips[m] || 0, month = rate(stats.days, monthDays(m)), next = badges(stats.days).find(b => !b.on && b.n > stats.streak);
   const ms = Days.untilReset(), hrs = Math.floor(ms / 36e5), mins = Math.floor(ms % 36e5 / 6e4), first = list.find(t => rec(t).started && !rec(t).done) || list.find(t => !rec(t).done);
   const main = !ready ? null : !list.length ? ['Create your first goal', '#/goals'] : all ? ['Write today’s page', '#/journal'] : ['Start focus', '#/focus/' + first.id];
+  const also = eventsOn(plans, today), soon = coming(plans, Days.add(today, 1), 60, 4), [ask, setAsk] = useState(null);
   const from = Days.add(monday(today), -25 * 7);
   return (
     <>
@@ -39,12 +43,15 @@ export default function Home({ data, stats, today, saving, failed, setStatus }) 
         <Card title="Today" w={7} side={ready && list.length > 0 && <p className="soft">{done} of {list.length} done. {hrs} h {mins} min left.</p>}>
           {!ready ? <Loading /> : list.length ? <ul className="tasks">{list.map(t => <TaskCard key={t.id} task={t} rec={rec(t)} time={blockOf(plans, today, t.id) && span(blockOf(plans, today, t.id))} today={today} busy={saving === t.id} failed={failed === t.id} onSet={setStatus} />)}</ul>
             : <Empty title="Your month starts here." action={<Button label="Choose tasks" href="#/goals" />}>Create your first goal to begin building your streak.</Empty>}
+          {also.length > 0 && <div className="group"><h3 className="small-h">Also today</h3><PlanList items={also} data={data} today={today} onAsk={setAsk} /></div>}
           {list.length > 0 && <a className="text-link" href={`#/calendar/${today}/day`}>{list.some(t => blockOf(plans, today, t.id)) ? 'Open today’s schedule' : 'Plan times for today'}</a>}
         </Card>
         <div className="c5 stack">
           <Card title="This week" side={<a className="text-link" href="#/journal/week">Weekly review</a>}><WeekBars days={stats.days} mon={monday(today)} today={today} /></Card>
           <Card title="This week’s goals"><WeekGoals journal={journal} merge={merge} mon={monday(today)} ready={ready} /></Card>
+          <Card title="Coming up" side={<a className="text-link" href={`#/calendar/${today}/month`}>Month schedule</a>}>{soon.length ? <PlanList items={soon} data={data} today={today} showDate /> : <p className="soft">Nothing scheduled yet.</p>}<div><Button label="Schedule something" isDisabled={!ready} onClick={() => setAsk({ date: Days.add(today, 1) })} /></div></Card>
         </div>
+        <PlanDialog ask={ask} data={data} today={today} onClose={() => setAsk(null)} />
         <section className="streak c12" aria-label="Streak">
           <div className="streak-main"><h2><FireIcon aria-hidden="true" data-on={(stats.streak > 0 && !stats.frozen) || undefined} />Current streak</h2><span className="num" key={stats.streak}>{stats.streak}</span><p>{stats.streak === 1 ? 'day' : 'days'} in a row{stats.frozen ? ', frozen by a skip' : ''}</p><p className="streak-line">{streakLine(stats.streak, stats.frozen, today)}</p>
             {next && <div className="next"><Meter value={stats.streak / next.n * 100} label={`${stats.streak} of ${next.n} days`} /><p>{plural(next.n - stats.streak, 'day')} to the {next.name} badge</p></div>}</div>

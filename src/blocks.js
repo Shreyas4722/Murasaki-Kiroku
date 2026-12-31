@@ -1,6 +1,7 @@
 /* Time blocks: when each daily task happens. Times are minutes after midnight IST. No page code here.
    Saved in the month's plan: blocks[date][task] is one day, slots[task][from] repeats from that date on. */
 import Days from './days.js';
+import { eventsOn, isTimed } from './events.js';
 import { levelOf } from './stats.js';
 
 export const DAWN = 360, MORNING = 420, LATE = 1380, END = 1440, STEP = 15;
@@ -18,8 +19,10 @@ export function blockOf(plans, d, id) {
   const from = Object.keys(p?.slots?.[id] || {}).filter(k => k <= d && p.slots[id][k]).sort().at(-1), s = from && p.slots[id][from];
   return !s || s.off || (s.days === 'week' && Days.weekday(d) > 4) ? null : { ...s, repeat: s.days };
 }
+// Every timed thing on a date: daily tasks that have a time, and other plans.
 export const dayBlocks = (plans, d) => Days.tasksOn(plans, d).map(task => ({ id: task.id, task, b: blockOf(plans, d, task.id) }))
-  .filter(x => x.b).map(({ id, task, b }) => ({ ...b, id, task })).sort((a, b) => a.start - b.start || a.end - b.end);
+  .filter(x => x.b).map(({ id, task, b }) => ({ ...b, id, task }))
+  .concat(eventsOn(plans, d).filter(isTimed).map(e => ({ ...e, task: e }))).sort((a, b) => a.start - b.start || a.end - b.end);
 
 // Blocks that only touch, such as 09:00-10:00 and 10:00-11:00, do not clash.
 export const clashes = (list, start, end, id) => list.filter(b => b.id !== id && b.start < end && start < b.end);
@@ -74,5 +77,6 @@ export function clearBlock(plans, d, id, onwards) {
 }
 // The repeating time a task ended the month with, for copying into the next one.
 export const lastRepeat = (plan, id) => { const s = plan?.slots?.[id], k = Object.keys(s || {}).filter(x => s[x]).sort().at(-1); return k && !s[k].off ? s[k] : null; };
+export const isDone = (logs, d, b) => !!(b.event ? b.doneAt : Days.rec(logs, d, b.id).done);
 // Reminders that are due now. Each stays due for 10 minutes, but never past the start by more than that.
-export const due = (plans, logs, d, now) => dayBlocks(plans, d).filter(b => typeof b.remind === 'number' && !Days.rec(logs, d, b.id).done && now >= b.start - b.remind && now < b.start - b.remind + 10);
+export const due = (plans, logs, d, now) => dayBlocks(plans, d).filter(b => typeof b.remind === 'number' && !isDone(logs, d, b) && now >= b.start - b.remind && now < b.start - b.remind + 10);

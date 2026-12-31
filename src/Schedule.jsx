@@ -5,21 +5,23 @@ import { Dialog } from '@astryxdesign/core/Dialog';
 import { useToast } from '@astryxdesign/core/Toast';
 import Days from './days.js';
 import { Cat } from './parts.jsx';
+import { saveEvent } from './events.js';
 import { catOf } from './stats.js';
 import { failure } from './useGoals.js';
-import { DAWN, END, STEP, blockOf, clashes, clearBlock, dayBlocks, due, dur, findSlot, gaps, hm, lanes, mins, nowMin, setBlock, startFor, usual } from './blocks.js';
+import { DAWN, END, STEP, blockOf, clashes, clearBlock, dayBlocks, due, dur, findSlot, gaps, hm, lanes, mins, isDone, nowMin, setBlock, startFor, usual } from './blocks.js';
 import { fmt } from './format.js';
 
 export const span = b => `${hm(b.start)}–${hm(b.end)}`;
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const DAY = { weekday: 'long', day: 'numeric', month: 'long' };
 const canNotify = () => typeof Notification !== 'undefined';
+export const askToNotify = () => { if (canNotify() && Notification.permission === 'default') try { Notification.requestPermission()?.catch?.(() => {}); } catch { /* in-page reminders still work */ } };
 
 /* ask: { date, id?, start?, move? }. With "move", the task is unfinished and gets a new time today or tomorrow. */
 export function ScheduleDialog({ ask, onClose, ...rest }) {
   return <Dialog isOpen={!!ask} onOpenChange={o => !o && onClose()} width={520} padding={0} aria-labelledby="schedule-title">{ask && <Form key={JSON.stringify(ask)} ask={ask} onClose={onClose} {...rest} />}</Dialog>;
 }
-function Form({ ask, data, today, onClose }) {
+function Form({ ask, data, today, onClose, onNew }) {
   const { plans, logs, merge } = data, undone = (d, t) => d !== today || !Days.rec(logs, d, t.id).done;
   const name = ask.id && Days.tasksOn(plans, ask.date).find(t => t.id === ask.id)?.name;
   // A new month has its own copy of each task, so follow the name across.
@@ -46,14 +48,14 @@ function Form({ ask, data, today, onClose }) {
   };
   const submit = e => {
     e.preventDefault(); if (!ok || !task) return setNote('Choose an end time that is after the start time.');
-    if (f.remind !== '' && canNotify() && Notification.permission === 'default') try { Notification.requestPermission()?.catch?.(() => {}); } catch { /* in-page reminders still work */ }
+    if (f.remind !== '') askToNotify();
     change(setBlock(plans, f.d, f.id, { start, end, remind: f.remind === '' ? null : +f.remind }, repeat));
   };
   return (
     <form className="schedule" onSubmit={submit}>
       <h2 id="schedule-title">{ask.move ? 'Find another time' : old ? 'Change time' : 'Schedule time'}</h2>
       {ask.id ? <p className="sched-task"><strong>{task?.name || name}</strong>{task && <Cat task={task} />}</p>
-        : <label>Task<select className="input pick" value={f.id} onChange={e => { const t = tasks.find(x => x.id === e.target.value); put({ id: t.id, end: hm(Math.min(END, (start || 0) + usual(t))) }); }}>{tasks.map(t => <option key={t.id} value={t.id}>{t.name}{blockOf(plans, f.d, t.id) ? ` (now ${span(blockOf(plans, f.d, t.id))})` : ''}</option>)}</select></label>}
+        : <label>Task<select className="input pick" value={f.id} onChange={e => { if (e.target.value === 'new') return onNew({ date: f.d, start: ok ? start : ask.start, fresh: true }); const t = tasks.find(x => x.id === e.target.value); put({ id: t.id, end: hm(Math.min(END, (start || 0) + usual(t))) }); }}>{tasks.map(t => <option key={t.id} value={t.id}>{t.name}{blockOf(plans, f.d, t.id) ? ` (now ${span(blockOf(plans, f.d, t.id))})` : ''}</option>)}<option value="new">Something else…</option></select></label>}
       {ask.move && choices.length > 1 ? <label>Day<select className="input pick" value={f.d} onChange={e => { setNote(''); setF(begin(e.target.value)); }}>{choices.map(d => <option key={d} value={d}>{d === today ? 'Today' : 'Tomorrow'}, {fmt(d, DAY)}</option>)}</select></label> : <p className="soft">{fmt(f.d, DAY)}</p>}
       <div className="pair"><label>Start<input className="input" type="time" required value={f.start} onChange={e => moveStart(e.target.value)} /></label><label>End<input className="input" type="time" required value={f.end === '24:00' ? '00:00' : f.end} onChange={e => put({ end: e.target.value })} /></label></div>
       <div className="row" role="group" aria-label="Duration">{[15, 30, 60, 120].map(n => <button key={n} type="button" className="chip" aria-pressed={long === n} onClick={() => length(n)}>{dur(n)}</button>)}<span className="soft total" role="status">{ok ? `${dur(long)} in total` : 'The end must be after the start.'}</span></div>
@@ -74,7 +76,7 @@ function Form({ ask, data, today, onClose }) {
 
 const HOUR = 80, y = m => m * HOUR / 60;
 export const blockState = (logs, d, today, b) => {
-  const st = d > today ? 'Planned' : Days.status(Days.rec(logs, d, b.id), d), now = nowMin();
+  const now = nowMin(), st = b.event ? isDone(logs, d, b) ? 'Completed' : d < today ? 'Not done' : d > today ? 'Planned' : 'Pending' : d > today ? 'Planned' : Days.status(Days.rec(logs, d, b.id), d);
   return d === today && st === 'Pending' ? now >= b.end ? 'Time passed' : now >= b.start ? 'Now' : 'Planned' : st;
 };
 export function Timeline({ data, date, today, draft = [], onAsk }) {
@@ -92,7 +94,7 @@ export function Timeline({ data, date, today, draft = [], onAsk }) {
     const g = grab.current; if (!g) return; const start = place(e); grab.current = null; if (!dragged.current) return;
     if (start === g.b.start) return setDrag(null);
     const end = start + g.b.end - g.b.start, hit = clashes(saved, start, end, g.b.id);
-    try { await merge('plan-' + date.slice(0, 7), setBlock(plans, date, g.b.id, { start, end, remind: g.b.remind })); toast({ body: `${g.b.task.name} moved to ${hm(start)}–${hm(end)}${hit.length ? `. It overlaps with ${hit[0].task.name}` : ''}.` }); }
+    try { const [m, x] = g.b.event ? saveEvent(g.b, { ...g.b, start, end }, false) : [date.slice(0, 7), setBlock(plans, date, g.b.id, { start, end, remind: g.b.remind })]; await merge('plan-' + m, x); toast({ body: `${g.b.task.name} moved to ${hm(start)}–${hm(end)}${hit.length ? `. It overlaps with ${hit[0].task.name}` : ''}.` }); }
     catch (x) { toast({ type: 'error', body: failure(x) }); } finally { setDrag(null); }
   };
   return (
@@ -107,7 +109,7 @@ export function Timeline({ data, date, today, draft = [], onAsk }) {
             const st = b.draft ? 'Suggested' : blockState(logs, date, today, b), Tag = past || b.draft ? 'div' : 'button';
             return <Tag key={b.id + (b.draft ? '-s' : '')} type={Tag === 'button' ? 'button' : undefined} className="block" data-cat={catOf(b.task)} data-st={st} data-short={b.end - b.start < 45 || undefined} data-drag={drag?.id === b.id || undefined}
               style={{ top: top(b.start), height: y(b.end - b.start), left: `${b.lane / b.of * 100}%`, width: `${100 / b.of}%` }}
-              {...(Tag === 'button' && { onPointerDown: e => down(e, b), onPointerMove: move, onPointerUp: drop, onPointerCancel: () => { grab.current = null; setDrag(null); }, onClick: () => { if (!dragged.current) onAsk({ date, id: b.id }); dragged.current = false; }, 'aria-label': `${b.task.name}, ${hm(b.start)} to ${hm(b.end)}, ${st}. Change time.` })}>
+              {...(Tag === 'button' && { onPointerDown: e => down(e, b), onPointerMove: move, onPointerUp: drop, onPointerCancel: () => { grab.current = null; setDrag(null); }, onClick: () => { if (!dragged.current) onAsk({ date, ...(b.event ? { event: b.id } : { id: b.id }) }); dragged.current = false; }, 'aria-label': `${b.task.name}, ${hm(b.start)} to ${hm(b.end)}, ${st}. Change time.` })}>
               <strong>{b.task.name}</strong><span>{span(b)}</span><span className="block-st">{st}</span></Tag>;
           })}
           {now !== null && <div className="now" style={{ top: top(now) }} aria-hidden="true"><span>{hm(now)}</span></div>}
