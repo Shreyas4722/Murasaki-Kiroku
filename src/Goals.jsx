@@ -4,8 +4,9 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { useToast } from '@astryxdesign/core/Toast';
 import ActButton from './ActButton.jsx';
 import Days from './days.js';
-import { Card, Empty, Loading, Page, WeekGoals } from './parts.jsx';
-import { CATS, catOf, levelOf, monday } from './stats.js';
+import { Card, Empty, Loading, Page } from './parts.jsx';
+import { BigGoals, PlanWeek } from './Someday.jsx';
+import { CATS, catOf, levelOf } from './stats.js';
 import { failure } from './useGoals.js';
 import { lastRepeat } from './blocks.js';
 import { fmt, plural } from './format.js';
@@ -31,10 +32,18 @@ function Row({ task, taken, onChange, onRemove }) {
   );
 }
 
-export default function Goals({ data, today }) {
-  const { plans, journal, ready, merge } = data, now = today.slice(0, 7), next = Days.nextMonth(now);
+const TABS = [['', 'Daily tasks'], ['big', 'Big goals'], ['week', 'Plan the week']];
+const Tabs = ({ at }) => <nav className="tabs" aria-label="Goals">{TABS.map(([k, l]) => <a key={k} href={'#/goals' + (k && '/' + k)} aria-current={at === k ? 'page' : undefined}>{l}</a>)}</nav>;
+export default function Goals({ data, today, arg }) {
+  if (arg === 'big') return <Page title="Goals" kanji="目標" note="Where you are heading, broken into steps you can do." action={<Tabs at="big" />}><BigGoals data={data} today={today} /></Page>;
+  if (arg === 'week') return <Page title="Goals" kanji="目標" note="Give the things that are waiting a day. None of this affects your streak." action={<Tabs at="week" />}><PlanWeek data={data} today={today} /></Page>;
+  return <Daily data={data} today={today} />;
+}
+
+function Daily({ data, today }) {
+  const { plans, ready, merge } = data, now = today.slice(0, 7), next = Days.nextMonth(now);
   const [which, setWhich] = useState('now'), [draft, setDraft] = useState(''), [cat, setCat] = useState('Personal'), [hard, setHard] = useState('medium'), [note, setNote] = useState(''), toast = useToast(), lock = useRef(false);
-  const m = which === 'next' ? next : now, list = planned(plans, m), prev = Days.prevMonth(m), old = planned(plans, prev), mon = monday(today);
+  const m = which === 'next' ? next : now, list = planned(plans, m), prev = Days.prevMonth(m), old = planned(plans, prev);
   // Keeps a half-typed task when the Claude page updates itself.
   const live = useRef({}); live.current = { draft, which };
   useEffect(() => { window.claude?.hot?.snapshot?.(() => live.current); window.claude?.hot?.ready?.(d => { if (d?.draft) setDraft(d.draft); if (d?.which) setWhich(d.which); }); }, []);
@@ -53,9 +62,9 @@ export default function Goals({ data, today }) {
   };
   const ideas = IDEAS.filter(x => !list.some(t => same(t.name, x.name)));
   return (
-    <Page title="Goals" kanji="目標" note="Tasks repeat every day of the month. A new task counts from the day you add it." action={
-      <SegmentedControl label="Month to plan" value={which} onChange={v => { setWhich(v); setNote(''); }}><SegmentedControlItem value="now" label={fmt(now + '-01', { month: 'long' })} /><SegmentedControlItem value="next" label={fmt(next + '-01', { month: 'long' })} /></SegmentedControl>}>
-      <Card w={8} title={`Daily tasks for ${fmt(m + '-01', { month: 'long' })}`} side={list.length > 0 && <p className="soft">{plural(list.length, 'task')}</p>}>
+    <Page title="Goals" kanji="目標" note="Tasks repeat every day of the month. A new task counts from the day you add it." action={<><Tabs at="" />
+      <SegmentedControl label="Month to plan" value={which} onChange={v => { setWhich(v); setNote(''); }}><SegmentedControlItem value="now" label={fmt(now + '-01', { month: 'long' })} /><SegmentedControlItem value="next" label={fmt(next + '-01', { month: 'long' })} /></SegmentedControl></>}>
+      <Card title={`Daily tasks for ${fmt(m + '-01', { month: 'long' })}`} side={list.length > 0 && <p className="soft">{plural(list.length, 'task')}</p>}>
         {!ready ? <Loading /> : <>
           {list.length ? <ul className="goal-list">{list.map(t => <Row key={t.id} task={t} taken={n => list.some(x => x.id !== t.id && same(x.name, n))}
             onChange={x => guard(() => merge('plan-' + m, { tasks: { [t.id]: x } }))}
@@ -70,10 +79,6 @@ export default function Goals({ data, today }) {
           {ideas.length > 0 && <div className="ideas"><p className="soft">Or pick from these:</p><div className="row">{ideas.map(x => <button type="button" className="chip" key={x.name} onClick={() => add([x])}>{x.name}</button>)}</div></div>}
         </>}
       </Card>
-      <div className="c4 stack">
-        <Card title="This week"><WeekGoals journal={journal} merge={merge} mon={mon} ready={ready} /></Card>
-        <Card title="Next week"><WeekGoals journal={journal} merge={merge} mon={Days.add(mon, 7)} ready={ready} /></Card>
-      </div>
     </Page>
   );
 }

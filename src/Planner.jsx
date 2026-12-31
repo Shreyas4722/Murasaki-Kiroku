@@ -15,7 +15,7 @@ import { fmt } from './format.js';
 const DAY = { weekday: 'long', day: 'numeric', month: 'long' }, WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const year = (d, today) => ({ ...DAY, ...(d.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }) });
 
-/* ask: { date, event?, start? } */
+/* ask: { date, event?, start? }, or { date, name, cat, src } for a backlog item or a goal's step */
 export function PlanDialog({ ask, onClose, ...rest }) {
   return <Dialog isOpen={!!ask} onOpenChange={o => !o && onClose()} width={560} padding={0} aria-labelledby="plan-title">{ask && <Form key={JSON.stringify(ask)} ask={ask} onClose={onClose} {...rest} />}</Dialog>;
 }
@@ -25,7 +25,7 @@ function Form({ ask, data, today, onClose }) {
     const date = gone ? today : ask.date;
     if (old) { const s = isTimed(old) ? old.start : 540; return { name: old.name, cat: catOf(old), date, timed: isTimed(old), start: hm(s), end: hm(isTimed(old) ? old.end : s + 60), remind: old.remind ?? '', repeat: old.repeat || '', days: old.days || null }; }
     const s = ask.start ?? findSlot(dayBlocks(plans, date), 60, startFor(date, today)) ?? 1380;
-    return { name: '', cat: 'Personal', date, timed: true, start: hm(s), end: hm(Math.min(END, s + 60)), remind: '', repeat: '', days: null };
+    return { name: ask.name || '', cat: ask.cat || 'Personal', date, timed: true, start: hm(s), end: hm(Math.min(END, s + 60)), remind: '', repeat: '', days: null };
   });
   // A missed date of a repeat can only move by itself; the rest of the repeat has already carried on.
   const series = !!old?.repeat, [scope, setScope] = useState('one'), wide = !series || (scope === 'on' && !gone);
@@ -33,7 +33,7 @@ function Form({ ask, data, today, onClose }) {
   const put = x => { setNote(''); setF(o => ({ ...o, ...x })); }, real = /^20\d\d-\d\d-\d\d$/.test(f.date);
   const days = f.days || (real ? [Days.weekday(f.date)] : []), repeat = wide ? f.repeat || null : null;
   const start = f.start ? mins(f.start) : NaN, end = f.end ? mins(f.end) || END : NaN, long = end - start, ok = !f.timed || long > 0;
-  const v = { name: f.name.trim(), cat: f.cat, date: f.date, start: f.timed ? start : null, end: f.timed ? end : null, remind: f.timed && f.remind !== '' ? +f.remind : null, repeat, days };
+  const v = { name: f.name.trim(), cat: f.cat, date: f.date, start: f.timed ? start : null, end: f.timed ? end : null, remind: f.timed && f.remind !== '' ? +f.remind : null, repeat, days, src: old ? undefined : ask.src };
   const first = real ? firstDate(v) : null, list = first ? dayBlocks(plans, first) : [], hit = first && f.timed && ok ? clashes(list, start, end, old?.id) : [];
   const slot = hit.length ? findSlot(list.filter(b => b.id !== old?.id), long, startFor(first, today)) : null;
   const change = async ([m, x], d) => {
@@ -53,7 +53,7 @@ function Form({ ask, data, today, onClose }) {
   return (
     <form className="schedule" onSubmit={submit} noValidate>
       <h2 id="plan-title">{old ? gone ? 'Find another day' : 'Change plan' : 'Schedule something'}</h2>
-      <label>What<input className="input" value={f.name} maxLength={80} autoComplete="off" autoFocus={!old} placeholder="Dentist appointment" onChange={e => put({ name: e.target.value })} /></label>
+      <label>What<input className="input" value={f.name} maxLength={100} autoComplete="off" autoFocus={!old && !ask.name} placeholder="Dentist appointment" onChange={e => put({ name: e.target.value })} /></label>
       {series && !gone && <label>Change<select className="input pick" value={scope} onChange={e => setScope(e.target.value)}><option value="one">Only {fmt(ask.date, DAY)}</option><option value="on">This day and every one after it</option></select></label>}
       <div className="pair"><label>Date<input className="input" type="date" min={today} max={`${+today.slice(0, 4) + 5}-12-31`} value={f.date} onChange={e => put({ date: e.target.value })} /></label>
         <label>Category<select className="input pick" value={f.cat} onChange={e => put({ cat: e.target.value })}>{CATS.map(c => <option key={c}>{c}</option>)}</select></label></div>

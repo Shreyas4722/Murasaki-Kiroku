@@ -6,7 +6,7 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 |---|---|
 | Home | Today's date, progress ring, tasks, streak and recent activity |
 | Calendar | A heatmap of every day; choose one to see what you did. **Day**, **Week** and **Month** show your schedule |
-| Goals | Daily tasks with a category and difficulty, plus weekly goals |
+| Goals | **Daily tasks** with a category and difficulty, **Big goals** broken into milestones and steps, and **Plan the week** with your backlog |
 | Journal | A page a day, a weekly review and a monthly summary |
 | Statistics | Completion by day, week, month, category, difficulty and weekday |
 | Achievements | Badges at 3, 7, 14, 30, 60 and 100 days |
@@ -15,6 +15,8 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 **Focus mode** shows one task and a timer, with an optional 25/5 Pomodoro.
 
 **Plans** are for anything outside your daily tasks: once, every week or every month, on any date up to five years ahead. They never affect your streak.
+
+**The backlog** holds things you want to do without a date. Drag one onto a day, or press Plan. A backlog item or goal step that you schedule stays linked to its plan: finish either and both are done, delete the plan and it goes back to waiting, miss it and you can plan it again. None of this affects your streak.
 
 **Time blocking** is optional. Give a task a time for one day, every day or weekdays, drag it to move it, or let the site suggest free times. Overlaps give a warning. A time never changes a task's status or your streak, and reminders only appear while the site is open. No database update is needed.
 
