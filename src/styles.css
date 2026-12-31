@@ -98,7 +98,7 @@ body::after{content:'';position:fixed;inset:0;z-index:5;pointer-events:none;opac
 
 /* heatmap */
 .heat{appearance:none;padding:0;border:0;border-radius:4px;background:color-mix(in srgb,var(--muted) 55%,transparent);color:var(--soft);font:inherit;cursor:pointer;transition:scale var(--time) var(--ease)}
-.heat[data-h]{background:color-mix(in srgb,var(--glow) var(--k),var(--muted));color:var(--fg)}.heat[data-h="0"]{--k:0%}.heat[data-h="1"]{--k:22%}.heat[data-h="2"]{--k:42%}.heat[data-h="3"]{--k:74%;color:var(--onglow)}.heat[data-h="4"]{--k:100%;color:var(--onglow)}
+.heat[data-h]{background:color-mix(in srgb,var(--glow) var(--k),var(--muted));color:var(--fg)}.heat[data-h="0"]{--k:0%}.heat[data-h="1"]{--k:22%}.heat[data-h="2"]{--k:42%}.heat[data-h="3"]{--k:74%;color:var(--on3)}.heat[data-h="4"]{--k:100%;color:var(--onglow)}
 .heat[data-s=skip]{outline:2px dashed var(--soft);outline-offset:-2px}.heat[data-later]{opacity:.5}.heat[data-now]{box-shadow:0 0 0 2px var(--fg)}
 .heat[aria-pressed=true]{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--fg)}
 .heat-box{overflow-x:auto;padding:var(--s1);margin:calc(-1*var(--s1));display:grid;gap:var(--s2)}
