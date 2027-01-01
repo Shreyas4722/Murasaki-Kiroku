@@ -4,8 +4,9 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { useToast } from '@astryxdesign/core/Toast';
 import ActButton from './ActButton.jsx';
 import Days from './days.js';
-import { Card, Empty, Loading, Page } from './parts.jsx';
+import { Card, Empty, Loading, Page, Tabs as Links } from './parts.jsx';
 import { BigGoals, PlanWeek } from './Someday.jsx';
+import { Challenges } from './Marks.jsx';
 import { CATS, catOf, levelOf } from './stats.js';
 import { failure } from './useGoals.js';
 import { lastRepeat } from './blocks.js';
@@ -32,8 +33,8 @@ function Row({ task, taken, onChange, onRemove }) {
   );
 }
 
-const TABS = [['', 'Daily tasks'], ['big', 'Big goals'], ['week', 'Plan the week']];
-const Tabs = ({ at }) => <nav className="tabs" aria-label="Goals">{TABS.map(([k, l]) => <a key={k} href={'#/goals' + (k && '/' + k)} aria-current={at === k ? 'page' : undefined}>{l}</a>)}</nav>;
+const TABS = [['', 'Daily tasks'], ['big', 'Big goals'], ['week', 'Plan the week'], ['challenges', 'Challenges']];
+const Tabs = ({ at }) => <Links base="#/goals" label="Goals" items={TABS} at={at} />;
 // The smallest version that still counts, used on a Minimum Day.
 function Smaller({ task, onSave }) {
   const [v, setV] = useState(task.min || ''); useEffect(() => setV(task.min || ''), [task.min]);
@@ -41,7 +42,8 @@ function Smaller({ task, onSave }) {
   return <li data-cat={catOf(task)}><label htmlFor={'min-' + task.id}>{task.name}</label><input id={'min-' + task.id} className="input" maxLength={60} autoComplete="off" placeholder="Just 5 minutes" value={v} onChange={e => setV(e.target.value)} onBlur={save} onKeyDown={e => e.key === 'Enter' && e.target.blur()} /></li>;
 }
 
-export default function Goals({ data, today, arg }) {
+export default function Goals({ data, stats, today, arg }) {
+  if (arg === 'challenges') return <Page title="Goals" kanji="目標" note="Something extra to aim for by the end of the month." action={<Tabs at="challenges" />}><Challenges data={data} stats={stats} today={today} /></Page>;
   if (arg === 'big') return <Page title="Goals" kanji="目標" note="Where you are heading, broken into steps you can do." action={<Tabs at="big" />}><BigGoals data={data} today={today} /></Page>;
   if (arg === 'week') return <Page title="Goals" kanji="目標" note="Give the things that are waiting a day. None of this affects your streak." action={<Tabs at="week" />}><PlanWeek data={data} today={today} /></Page>;
   return <Daily data={data} today={today} />;

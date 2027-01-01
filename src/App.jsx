@@ -15,6 +15,7 @@ import Goals from './Goals.jsx';
 import Journal from './Journal.jsx';
 import Achievements, { Crest } from './Achievements.jsx';
 import Garden from './Garden.jsx';
+import { useReached } from './Marks.jsx';
 import Music from './Music.jsx';
 import Focus from './Focus.jsx';
 import Settings from './Settings.jsx';
@@ -59,7 +60,7 @@ export default function App({ store, account, who }) {
     if (first.current) { first.current = false; return; } scrollTo(0, 0); document.querySelector('main h1')?.focus({ preventScroll: true });
   }, [at.page]);
 
-  const today = Days.today(), stats = Days.evaluate(plans, logs);
+  const today = Days.today(), stats = Days.evaluate(plans, logs); useReached(data, stats, today);
   async function setStatus(id, what, day, quiet) {
     if (day !== Days.today()) { tick(n => n + 1); toast({ body: 'A new day has started, so your list has reset.' }); return false; }
     const d = latest.current; if (lock.current || !d.ready || !Days.tasksOn(d.plans, day).some(t => t.id === id)) return false;

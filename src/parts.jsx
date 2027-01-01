@@ -14,6 +14,7 @@ export const Blossom = p => <svg viewBox="0 0 40 40" aria-hidden="true" {...p}>{
 export function Page({ title, kanji, note, action, children }) {
   return <div className="page"><header className="top"><div><h1 tabIndex={-1}>{title}</h1>{note && <p>{note}</p>}</div><span className="kanji" lang="ja" aria-hidden="true">{kanji}</span>{action && <div className="act">{action}</div>}</header>{children}</div>;
 }
+export const Tabs = ({ base, label, items, at }) => <nav className="tabs" aria-label={label}>{items.map(([k, l]) => <a key={k} href={base + (k && '/' + k)} aria-current={at === k ? 'page' : undefined}>{l}</a>)}</nav>;
 export const Card = ({ title, side, w = 12, className = '', children, ...rest }) => <section className={`card c${w} ${className}`} {...rest}>{title && <div className="card-top"><h2>{title}</h2>{side}</div>}{children}</section>;
 export const Loading = ({ rows = 4 }) => <div className="loading" role="status" aria-label="Loading">{Array.from({ length: rows }, (_, i) => <Skeleton key={i} height={72} index={i} />)}</div>;
 export const Empty = ({ title, children, action }) => <div className="empty"><Blossom /><h3>{title}</h3><p>{children}</p>{action}</div>;

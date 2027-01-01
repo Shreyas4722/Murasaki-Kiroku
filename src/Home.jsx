@@ -11,6 +11,7 @@ import { badges, monday, monthDays, perfectWeeks, rate } from './stats.js';
 import { coming, eventsOn } from './events.js';
 import { PlanDialog, PlanList } from './Planner.jsx';
 import { QuickAdd } from './Someday.jsx';
+import { ChallengeCard } from './Marks.jsx';
 import { GardenCard } from './Garden.jsx';
 import { backlog } from './someday.js';
 import { isSmall, smallDays } from './time.js';
@@ -62,6 +63,7 @@ export default function Home({ data, stats, today, saving, failed, setStatus }) 
         <div className="c5 stack">
           <Card title="This week" side={<a className="text-link" href="#/journal/week">Weekly review</a>}><WeekBars days={stats.days} mon={monday(today)} today={today} /></Card>
           <Card title="This week’s goals"><WeekGoals journal={journal} merge={merge} mon={monday(today)} ready={ready} /></Card>
+          {ready && <ChallengeCard data={data} stats={stats} today={today} />}
           <Card title="Coming up" side={<a className="text-link" href={`#/calendar/${today}/month`}>Month schedule</a>}>{soon.length ? <PlanList items={soon} data={data} today={today} showDate /> : <p className="soft">Nothing scheduled yet.</p>}<div><Button label="Schedule something" isDisabled={!ready} onClick={() => setAsk({ date: Days.add(today, 1) })} /></div></Card>
         </div>
         {ready && <GardenCard logs={logs} today={today} calm={settings.calm === true} streak={stats.streak} />}

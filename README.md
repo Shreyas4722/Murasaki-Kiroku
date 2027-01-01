@@ -6,12 +6,12 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 |---|---|
 | Home | Today's date, progress ring, tasks, streak and recent activity. **Minimum Day** swaps your tasks for the smaller versions you chose |
 | Calendar | A heatmap of every day; choose one to see what you did. **Day**, **Week** and **Month** show your schedule |
-| Goals | **Daily tasks** with a category and difficulty, **Big goals** broken into milestones and steps, and **Plan the week** with your backlog |
+| Goals | **Daily tasks** with a category and difficulty, **Big goals** broken into milestones and steps, **Plan the week** with your backlog, and **Challenges** for the month, which count by themselves |
 | Journal | A page a day, a weekly review and a monthly summary |
 | Garden | A pixel art garden that wakes up as you focus, with an album of earlier months |
 | Music | Garden sounds made in the browser (stream, rain, wind, crickets, koto notes) and your own YouTube links. Open it from Garden or Focus |
 | Statistics | Your consistency score, patterns in your own records, planned against actual time, and completion by day, week, month, category, difficulty and weekday |
-| Achievements | Badges at 3, 7, 14, 30, 60 and 100 days |
+| Achievements | Badges at 3, 7, 14, 30, 60 and 100 days, and **Milestones** such as 100 hours of Study, with a note once you reach them |
 | Settings | Your name, six themes and your account |
 
 **Focus mode** shows one task and a timer, or sprints of 15 + 5, 25 + 5, 45 + 5, 60 + 10 and 90 + 15 minutes. You can start something new that is just for today; it never affects the streak. The background can be the garden or your own pictures, which stay in your browser and are never uploaded. The time you focus is saved. Pauses and rests don't count, and leaving the page pauses the timer. You can also add time by hand in the calendar's **Day** view.
