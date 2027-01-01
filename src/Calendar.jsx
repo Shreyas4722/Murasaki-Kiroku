@@ -25,7 +25,7 @@ export default function Calendar({ data, stats, today, arg, sub }) {
   useEffect(() => setDraft(null), [sel, view, plans]);
   const m = sel.slice(0, 7), y = m.slice(0, 4), days = monthDays(m), r = rate(stats.days, days), tasks = Days.tasksOn(plans, sel), extra = eventsOn(plans, sel), mon = monday(sel);
   const stepMonth = n => { const t = n < 0 ? Days.prevMonth(m) : Days.nextMonth(m); setSel(t === today.slice(0, 7) ? today : t + '-01'); };
-  const status = t => sel > today ? stats.rest[sel] ? 'Rest' : 'Planned' : Days.status(Days.rec(logs, sel, t.id), sel, stats.rest[sel]), page = journal[m]?.days?.[sel];
+  const status = t => sel > today ? stats.rest[sel] ? Days.off(stats.rest[sel]) : 'Planned' : Days.status(Days.rec(logs, sel, t.id), sel, stats.rest[sel]), page = journal[m]?.days?.[sel];
   const day = view === 'day', past = sel < today, blocks = dayBlocks(plans, sel), done = t => !!Days.rec(logs, sel, t.id).done, total = l => l.reduce((n, b) => n + b.end - b.start, 0);
   const from = sel === today ? Math.max(DAWN, nowMin()) : DAWN, loose = past ? [] : tasks.filter(t => !blockOf(plans, sel, t.id) && !done(t));
   // An unfinished task whose time has gone can move to later today or tomorrow, if it is planned there.

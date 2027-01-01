@@ -22,7 +22,7 @@ export function blockOf(plans, d, id) {
 }
 // Every timed thing on a date: daily tasks that have a time, and other plans.
 export const dayBlocks = (plans, d, off = Days.rests(plans)[d]) => Days.tasksOn(plans, d).map(task => ({ id: task.id, task, b: blockOf(plans, d, task.id) }))
-  .filter(x => x.b).map(({ id, task, b }) => ({ ...b, id, task, ...(off && { rest: true }) }))
+  .filter(x => x.b).map(({ id, task, b }) => ({ ...b, id, task, ...(off && { rest: off }) }))
   .concat(eventsOn(plans, d).filter(isTimed).map(e => ({ ...e, task: e }))).sort((a, b) => a.start - b.start || a.end - b.end);
 
 // Blocks that only touch, such as 09:00-10:00 and 10:00-11:00, do not clash.

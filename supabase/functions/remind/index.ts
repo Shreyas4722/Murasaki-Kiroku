@@ -1,6 +1,6 @@
 // src/days.js
 var Days = (() => {
-  const IST = 5.5 * 36e5, DAY = 864e5, LATE2 = 2 * 36e5, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14, MEND_MIN = 25, MEND_FROM = 3;
+  const IST = 5.5 * 36e5, DAY = 864e5, LATE2 = 2 * 36e5, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14, EXAMS = 30, MEND_MIN = 25, MEND_FROM = 3;
   const india = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
   const key2 = (ms) => {
     const p = Object.fromEntries(india.formatToParts(ms).map((x) => [x.type, x.value]));
@@ -16,21 +16,23 @@ var Days = (() => {
   const tasksOn = (plans, d) => Object.entries(plans[d.slice(0, 7)]?.tasks || {}).filter(([, t]) => !t.gone && t.from <= d && (!t.to || d < t.to)).map(([id, t]) => ({ id, ...t })).sort((a, b) => a.at - b.at);
   const rec = (logs, d, id) => logs[d.slice(0, 7)]?.days?.[d]?.[id] || {};
   function rests(plans) {
-    const out = {}, trips = {}, ones = {}, years = {};
-    for (const m in plans) for (const [d, r] of Object.entries(plans[m]?.rest || {})) if (r && d.startsWith(m) && key2(r.at) < d) r.trip ? (trips[r.trip] ||= []).push(d) : (ones[m] ||= []).push(d);
+    const out = {}, trips = {}, ones = {}, years = {}, exams = {};
+    for (const m in plans) for (const [d, r] of Object.entries(plans[m]?.rest || {})) if (r && d.startsWith(m) && key2(r.at) < d) r.exam ? (exams[d.slice(0, 4)] ||= []).push([d, r.exam]) : r.trip ? (trips[r.trip] ||= []).push(d) : (ones[m] ||= []).push(d);
     for (const m in ones) for (const d of ones[m].sort().slice(0, RESTS)) out[d] = "rest";
     for (const [id, l] of Object.entries(trips).map(([id2, l2]) => [id2, l2.sort()]).sort((a, b) => a[1][0] < b[1][0] ? -1 : 1)) {
       const y = l[0].slice(0, 4);
       years[y] = (years[y] || 0) + 1;
       if (years[y] <= TRIPS) for (const d of l.slice(0, TRIP_DAYS)) out[d] = id;
     }
+    for (const y in exams) for (const [d, id] of exams[y].sort().slice(0, EXAMS)) out[d] = "exam " + id;
     return out;
   }
+  const isExam = (kind) => !!kind && kind.startsWith("exam "), off = (kind) => isExam(kind) ? "Exam" : "Rest";
   const focusOn = (logs, d) => Object.values(logs[d.slice(0, 7)]?.time?.[d] || {}).reduce((n, e) => n + (e && !e.gone && e.focus ? e.min || 0 : 0), 0);
   function status(r, d, rest) {
     if (r.done) return r.started && r.done - r.started > LATE2 ? "Finished" : "Completed";
-    if (rest && !r.started) return "Rest";
-    if (d < today()) return rest ? "Rest" : "Missed";
+    if (rest && !r.started) return off(rest);
+    if (d < today()) return rest ? off(rest) : "Missed";
     if (r.started) return Date.now() - r.started > LATE2 ? "Delayed" : "On it";
     return "Pending";
   }
@@ -71,7 +73,7 @@ var Days = (() => {
       if (d === now && can && !mended) repair = { ...can, focus: focusOn(logs, d), need: MEND_MIN };
       if (state === "complete" || state === "skip") lost = null;
       best = Math.max(best, streak);
-      days[d] = { state, done, total, streak, ...mended && { mended } };
+      days[d] = { state, done, total, streak, ...mended && { mended }, ...state === "rest" && { rest: rest[d] } };
     }
     return { days, skips, streak, best, frozen, first, rest, resting: days[now]?.state === "rest", repair, mended: days[now]?.mended || null };
   }
@@ -106,7 +108,7 @@ var Days = (() => {
     }
     return out;
   }
-  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS, MEND_MIN };
+  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS, EXAMS, isExam, off, MEND_MIN };
 })();
 var days_default = Days;
 
@@ -143,7 +145,7 @@ function blockOf(plans, d, id) {
   const from = Object.keys(p?.slots?.[id] || {}).filter((k) => k <= d && p.slots[id][k]).sort().at(-1), s = from && p.slots[id][from];
   return !s || s.off || s.days === "week" && days_default.weekday(d) > 4 ? null : { ...s, repeat: s.days };
 }
-var dayBlocks = (plans, d, off = days_default.rests(plans)[d]) => days_default.tasksOn(plans, d).map((task) => ({ id: task.id, task, b: blockOf(plans, d, task.id) })).filter((x) => x.b).map(({ id, task, b }) => ({ ...b, id, task, ...off && { rest: true } })).concat(eventsOn(plans, d).filter(isTimed).map((e) => ({ ...e, task: e }))).sort((a, b) => a.start - b.start || a.end - b.end);
+var dayBlocks = (plans, d, off = days_default.rests(plans)[d]) => days_default.tasksOn(plans, d).map((task) => ({ id: task.id, task, b: blockOf(plans, d, task.id) })).filter((x) => x.b).map(({ id, task, b }) => ({ ...b, id, task, ...off && { rest: off } })).concat(eventsOn(plans, d).filter(isTimed).map((e) => ({ ...e, task: e }))).sort((a, b) => a.start - b.start || a.end - b.end);
 var isDone = (logs, d, b) => !!(b.event ? b.doneAt : days_default.rec(logs, d, b.id).done);
 
 // src/format.js

@@ -40,7 +40,8 @@ export function TaskCard({ task, rec, time, today, busy, failed, onSet, logs = {
 }
 
 const STATE = { complete: 'all done', skip: 'skip used', rest: 'rest day', missed: 'missed, streak reset', open: 'in progress' };
-export const say = (days, d, rest) => fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + (days[d] ? `${days[d].done} of ${days[d].total} done, ${days[d].repaired ? 'missed, streak repaired' : STATE[days[d].state]}` : rest?.[d] ? 'rest day planned' : 'no tasks set');
+const away = kind => Days.isExam(kind) ? 'exam day' : 'rest day';
+export const say = (days, d, rest) => fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + (days[d] ? `${days[d].done} of ${days[d].total} done, ${days[d].repaired ? 'missed, streak repaired' : days[d].state === 'rest' ? away(days[d].rest) : STATE[days[d].state]}` : rest?.[d] ? `${away(rest[d])} planned` : 'no tasks set');
 // Arrow keys move between days in any grid of days.
 export const dayKeys = (e, moves, pick, box) => {
   const n = moves[e.key], d = e.target.dataset?.day; if (!n || !d) return;
@@ -58,7 +59,7 @@ export function Heat({ days, from, to, today, sel, onPick, label, rest }) {
   useEffect(() => { const b = box.current, t = b?.querySelector('[data-now]'); if (t) b.scrollLeft = t.offsetLeft - b.clientWidth * .7; }, [from]);
   return <div className="heat-box" ref={box} role="group" aria-label={label + '. Use the arrow keys to move between days.'} onKeyDown={e => dayKeys(e, { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }, t => t < from || t > to ? false : onPick(t), box)}><div className="heat-names" style={{ '--w': weeks }} aria-hidden="true">{names}</div><div className="heat-grid" style={{ '--w': weeks }}>{cells}</div></div>;
 }
-export const HeatKey = () => <div className="heat-key"><span>Less done</span>{[0, 1, 2, 3, 4].map(h => <i key={h} className="heat" data-h={h} />)}<span>All done</span><b><i className="heat" data-h="1" data-s="skip" />Skip used</b><b><i className="heat" data-s="rest" />Rest day</b></div>;
+export const HeatKey = () => <div className="heat-key"><span>Less done</span>{[0, 1, 2, 3, 4].map(h => <i key={h} className="heat" data-h={h} />)}<span>All done</span><b><i className="heat" data-h="1" data-s="skip" />Skip used</b><b><i className="heat" data-s="rest" />Rest or exam day</b></div>;
 
 // The seven days of one week as bars.
 export function WeekBars({ days, mon, today }) {

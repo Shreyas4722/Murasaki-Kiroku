@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Days from '../src/days.js';
-import { cancel, planTrip, planned, restsLeft, takeRest, tripsLeft, whyNot } from '../src/rest.js';
+import { cancel, examsLeft, planExams, planTrip, planned, restsLeft, takeRest, tripsLeft, whyNot } from '../src/rest.js';
 import { groups, perfectWeeks, rate } from '../src/stats.js';
 import { messages } from '../src/nudge.js';
 import { daysTable } from '../src/backup.js';
@@ -53,4 +53,28 @@ test('rest days stay out of every percentage, and out of reminders', () => {
   });
   p['2027-01'].blocks = { '2027-01-03': { a: { start: 1200, end: 1260, remind: 0 } } }; p['2027-01'].events = { e: { name: 'Dentist', from: '2027-01-03', start: 1200, end: 1230, remind: 0, at: 1 } };
   const f = { plans: p, logs: {}, settings: {} }; Date.now = () => Date.parse('2027-01-03T20:00:00+05:30'); try { assert.deepEqual(messages(f).map(m => m.title), ['Dentist']); assert.equal(Days.evaluate(p, l).resting, true); } finally { Date.now = real; }
+});
+
+test('an exam week freezes the streak and uses nothing else', () => on('2027-01-10', () => {
+  const p = fresh(), x = planExams(p, '2027-01-11', '2027-01-17', '2027-01-10', 'x1', at('2027-01-10')); assert.equal(x.days.length, 7); put(p, x.changes);
+  assert.equal(restsLeft(p, '2027-01'), 2); assert.equal(tripsLeft(p, '2027'), 2); assert.equal(examsLeft(p, '2027'), 23);
+  on('2027-01-18', () => { const l = logs(Array.from({ length: 10 }, (_, i) => Days.add('2027-01-01', i))), r = Days.evaluate(p, l); assert.equal(r.streak, 10); assert.deepEqual(r.skips, {}); assert.equal(Days.status({}, '2027-01-12', r.rest['2027-01-12']), 'Exam'); assert.equal(rate(r.days, ['2027-01-12']).total, 0); assert.match(daysTable({ plans: p, logs: l }, '2027-01-18'), /2027-01-12,Piano,Exam/); });
+}));
+test('exam days: one day, ahead only, 30 a year, never over a holiday', () => on('2027-01-10', () => {
+  const p = fresh(), go = (a, b, id) => planExams(p, a, b, '2027-01-10', id, at('2027-01-10'));
+  assert.match(go('2027-01-10', '2027-01-10', 'a').error, /a day ahead/); assert.match(go('2027-01-12', '2027-01-11', 'a').error, /before the first/); assert.match(go('2027-01-12', '2027-02-11', 'a').error, /31 days in 2027, and you have 30 left/);
+  put(p, go('2027-01-12', '2027-01-12', 'a').changes); assert.match(go('2027-01-12', '2027-01-13', 'b').error, /12 January is already an exam day/); put(p, planTrip(p, '2027-02-01', '2027-02-04', '2027-01-10', 't', at('2027-01-10')).changes); assert.match(go('2027-02-04', '2027-02-05', 'b').error, /4 February is already in a holiday/); assert.match(planTrip(p, '2027-01-11', '2027-01-14', '2027-01-10', 'u', 1).error, /already an exam day/);
+  put(p, go('2027-03-01', '2027-03-29', 'c').changes); assert.match(go('2027-05-01', '2027-05-01', 'd').error, /All 30/); assert.equal(go('2028-01-02', '2028-01-04', 'd').days.length, 3);
+  // Too late, or beyond the limit, counts for nothing even if it was saved.
+  p['2027-01'].rest['2027-01-20'] = { at: at('2027-01-20'), exam: 'z' }; p['2027-04'] = { rest: { '2027-04-02': { at: 1, exam: 'z' } } }; assert.equal(Days.rests(p)['2027-01-20'], undefined); assert.equal(Days.rests(p)['2027-04-02'], undefined);
+}));
+test('exams give back a rest day they cover, and one day can be taken out', () => on('2027-01-10', () => {
+  const p = put(fresh(), takeRest('2027-01-12', at('2027-01-10'))); put(p, planExams(p, '2027-01-11', '2027-01-15', '2027-01-10', 'x', at('2027-01-10')).changes); assert.equal(restsLeft(p, '2027-01'), 2);
+  put(p, cancel({ days: ['2027-01-13'] })); const [x] = planned(p, '2027-01-10'); assert.deepEqual([x.exam, x.from, x.to, x.days.length], [true, '2027-01-11', '2027-01-15', 4]); assert.equal(examsLeft(p, '2027'), 26);
+  on('2027-01-12', () => { put(p, cancel(planned(p, '2027-01-12')[0])); assert.deepEqual(Object.keys(Days.rests(p)), ['2027-01-11']); });
+  put(p, takeRest('2027-01-20', at('2027-01-10'))); assert.equal(Days.rests(p)['2027-01-20'], 'rest');
+}));
+test('no daily-task reminders on an exam day, but the exam itself still reminds', () => {
+  const p = put(fresh(), planExams(fresh(), '2027-01-03', '2027-01-03', '2027-01-02', 'x', at('2027-01-02')).changes); p['2027-01'].blocks = { '2027-01-03': { a: { start: 1200, end: 1260, remind: 0 } } }; p['2027-01'].events = { e: { name: 'Maths exam', from: '2027-01-03', start: 1200, end: 1230, remind: 0, at: 1 } };
+  Date.now = () => Date.parse('2027-01-03T20:00:00+05:30'); try { assert.deepEqual(messages({ plans: p, logs: {}, settings: {} }).map(m => m.title), ['Maths exam']); } finally { Date.now = real; }
 });

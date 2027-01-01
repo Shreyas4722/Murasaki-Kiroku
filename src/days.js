@@ -1,6 +1,6 @@
 /* The rules: IST days, task statuses, skips and streaks. No page code here. */
 const Days = (() => {
-  const IST = 5.5 * 3600e3, DAY = 864e5, LATE = 2 * 3600e3, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14, MEND_MIN = 25, MEND_FROM = 3;
+  const IST = 5.5 * 3600e3, DAY = 864e5, LATE = 2 * 3600e3, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14, EXAMS = 30, MEND_MIN = 25, MEND_FROM = 3;
   // The date in India at a moment, whatever timezone the device is in.
   const india = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
   const key = ms => { const p = Object.fromEntries(india.formatToParts(ms).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; };
@@ -18,22 +18,25 @@ const Days = (() => {
     .map(([id, t]) => ({ id, ...t })).sort((a, b) => a.at - b.at);
   const rec = (logs, d, id) => logs[d.slice(0, 7)]?.days?.[d]?.[id] || {};
 
-  /* Planned days off, saved in the month's plan as rest[date] = { at, trip }. Each must be chosen before its day begins.
-     Two single days a month and two holidays a year count; anything beyond that is ignored. */
+  /* Planned days off, saved in the month's plan as rest[date] = { at, trip, exam }. Each must be chosen before its day begins.
+     Two single days a month, two holidays a year and 30 exam days a year count; anything beyond that is ignored.
+     Gives each date its kind: 'rest', a holiday's id, or 'exam' and its id. */
   function rests(plans) {
-    const out = {}, trips = {}, ones = {}, years = {};
-    for (const m in plans) for (const [d, r] of Object.entries(plans[m]?.rest || {})) if (r && d.startsWith(m) && key(r.at) < d) r.trip ? (trips[r.trip] ||= []).push(d) : (ones[m] ||= []).push(d);
+    const out = {}, trips = {}, ones = {}, years = {}, exams = {};
+    for (const m in plans) for (const [d, r] of Object.entries(plans[m]?.rest || {})) if (r && d.startsWith(m) && key(r.at) < d) r.exam ? (exams[d.slice(0, 4)] ||= []).push([d, r.exam]) : r.trip ? (trips[r.trip] ||= []).push(d) : (ones[m] ||= []).push(d);
     for (const m in ones) for (const d of ones[m].sort().slice(0, RESTS)) out[d] = 'rest';
     for (const [id, l] of Object.entries(trips).map(([id, l]) => [id, l.sort()]).sort((a, b) => a[1][0] < b[1][0] ? -1 : 1)) { const y = l[0].slice(0, 4); years[y] = (years[y] || 0) + 1; if (years[y] <= TRIPS) for (const d of l.slice(0, TRIP_DAYS)) out[d] = id; }
+    for (const y in exams) for (const [d, id] of exams[y].sort().slice(0, EXAMS)) out[d] = 'exam ' + id;
     return out;
   }
+  const isExam = kind => !!kind && kind.startsWith('exam '), off = kind => isExam(kind) ? 'Exam' : 'Rest';
 
   const focusOn = (logs, d) => Object.values(logs[d.slice(0, 7)]?.time?.[d] || {}).reduce((n, e) => n + (e && !e.gone && e.focus ? e.min || 0 : 0), 0);
 
   function status(r, d, rest) {
     if (r.done) return r.started && r.done - r.started > LATE ? 'Finished' : 'Completed';
-    if (rest && !r.started) return 'Rest';
-    if (d < today()) return rest ? 'Rest' : 'Missed';
+    if (rest && !r.started) return off(rest);
+    if (d < today()) return rest ? off(rest) : 'Missed';
     if (r.started) return Date.now() - r.started > LATE ? 'Delayed' : 'On it';
     return 'Pending';
   }
@@ -62,7 +65,7 @@ const Days = (() => {
       if (d === now && can && !mended) repair = { ...can, focus: focusOn(logs, d), need: MEND_MIN };
       if (state === 'complete' || state === 'skip') lost = null; // the chance is that one day
       best = Math.max(best, streak);
-      days[d] = { state, done, total, streak, ...(mended && { mended }) };
+      days[d] = { state, done, total, streak, ...(mended && { mended }), ...(state === 'rest' && { rest: rest[d] }) };
     }
     return { days, skips, streak, best, frozen, first, rest, resting: days[now]?.state === 'rest', repair, mended: days[now]?.mended || null };
   }
@@ -77,6 +80,6 @@ const Days = (() => {
     if (range === 'month') { let m = now.slice(0, 7); for (let i = 0; i < 12; i++) { out.unshift({ from: m + '-01', ...sum(Object.keys(days).filter(d => d.startsWith(m))) }); m = prevMonth(m); } }
     return out;
   }
-  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS, MEND_MIN };
+  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS, EXAMS, isExam, off, MEND_MIN };
 })();
 export default Days;
