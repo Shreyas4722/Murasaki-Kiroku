@@ -13,7 +13,7 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 | Music | Garden sounds made in the browser (stream, rain, wind, crickets, koto notes) and your own YouTube links. Open it from Garden or Focus |
 | Statistics | Your consistency score, patterns in your own records, planned against actual time, and completion by day, week, month, category, difficulty and weekday |
 | Achievements | Badges at 3, 7, 14, 30, 60 and 100 days, and **Milestones** such as 100 hours of Study, with a note once you reach them |
-| Settings | Your name, six themes, phone reminders and your account |
+| Settings | Your name, six themes, phone reminders, backups and your account |
 
 **Focus mode** shows one task and a timer, or sprints of 15 + 5, 25 + 5, 45 + 5, 60 + 10 and 90 + 15 minutes. You can start something new that is just for today; it never affects the streak. The background can be the garden or your own pictures, which stay in your browser and are never uploaded. The time you focus is saved. Pauses and rests don't count, and leaving the page pauses the timer. You can also add time by hand in the calendar's **Day** view.
 
@@ -32,6 +32,8 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 **Time blocking** is optional. Give a task a time for one day, every day or weekdays, drag it to move it, or let the site suggest free times. Overlaps give a warning. A time never changes a task's status or your streak, and its reminder appears on the page while the site is open, or on your phone with phone reminders on. No database update is needed.
 
 **Phone reminders** reach a device even when the site is closed: in the evening if tasks are left, in the morning if you want it, and before scheduled times. Turn them on in Settings on each device. On iPhone, add the site to your Home Screen first. Messages are encrypted, so Apple, Google and Mozilla deliver them without being able to read them. Signing out ends them on that device.
+
+**Backups** are one zip file, made in your browser and sent nowhere else: a readable journal, a table of every task on every day, your pictures, and `record.json` with everything the site has saved. The file isn't encrypted. There is no restore button yet.
 
 ## Rules
 

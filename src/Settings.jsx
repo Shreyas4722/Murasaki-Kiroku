@@ -7,8 +7,9 @@ import { badges, perfectWeeks, written } from './stats.js';
 import { failure } from './useGoals.js';
 import { fmt } from './format.js';
 import Reminders from './Reminders.jsx';
+import Backup from './Backup.jsx';
 
-export default function Settings({ data, stats, account, push }) {
+export default function Settings({ data, stats, account, push, photoStore }) {
   const { settings, merge, ready, journal } = data, look = useLook(), toast = useToast(), [name, setName] = useState(settings.name || '');
   useEffect(() => setName(settings.name || ''), [settings.name]);
   const save = async x => { try { await merge('settings', x); return true; } catch (e) { toast({ type: 'error', body: failure(e) }); return false; } };
@@ -23,6 +24,7 @@ export default function Settings({ data, stats, account, push }) {
       <Card title="Theme"><div className="looks" role="radiogroup" aria-label="Theme">{Object.entries(LOOKS).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={look === k} disabled={!ready} onClick={() => choose(k)} style={{ background: l.bg, color: l.fg }}><span className="swatch"><i style={{ background: l.panel }} /><i style={{ background: l.accent }} /><i style={{ background: l.glow }} /></span><strong>{l.name} <span lang="ja" aria-hidden="true">{l.kanji}</span></strong><span style={{ color: l.soft }}>{l.note}</span></button>)}</div>
         <button type="button" className="switch" role="switch" aria-checked={settings.calm !== true} disabled={!ready} onClick={() => save({ calm: settings.calm !== true })}><i />Moving background on the home page</button></Card>
       {push && <Card title="Reminders"><Reminders push={push} settings={settings} ready={ready} save={save} /></Card>}
+      {account && photoStore && <Card title="Backup"><Backup data={data} photos={photoStore} ready={ready} save={save} /></Card>}
       {account && <Card title="Account">{account}</Card>}
     </Page>
   );
