@@ -40,6 +40,7 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 - Each day resets at 12 am IST.
 - You get 2 skips a month. A skip freezes your streak; without one, a missed day resets it.
 - You can also plan 2 rest days a month, and 2 holidays a year of 3 to 14 days, from the Calendar. They freeze your streak without using a skip, stay out of your percentages and turn off reminders for daily tasks. Each must be chosen before the day begins. Finish everything anyway and the day counts as usual.
+- When a missed day ends a streak of 3 days or more, you can repair it the next day: finish every task and spend 25 minutes on the focus timer, in one go or several. Your streak comes back once both are done. This works once a month, and the missed day still counts as missed in your percentages.
 - A task left "On it" for more than 2 hours becomes Delayed. You can still finish it that day.
 
 Built with React, Vite, [Astryx](https://www.npmjs.com/package/@astryxdesign/core), Three.js and Supabase.

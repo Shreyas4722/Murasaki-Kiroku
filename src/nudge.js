@@ -29,7 +29,9 @@ export function messages({ plans, logs, settings }, d = Days.today(), now = nowM
 }
 // Adds what tonight means for the streak. This one needs every month.
 export function withStreak(message, { plans, logs }) {
-  const { streak, skips } = Days.evaluate(plans, logs); if (!streak) return message;
+  const { streak, skips, repair } = Days.evaluate(plans, logs);
+  if (repair) { const more = Math.max(0, repair.need - repair.focus); return { ...message, body: `${message.body} Finish by midnight${more ? `, with ${more} more minutes of focus,` : ''} to repair your ${repair.streak}-day streak.` }; }
+  if (!streak) return message;
   const spare = Days.SKIPS - (skips[Days.today().slice(0, 7)] || 0), days = `${streak}-day streak`;
   return { ...message, body: `${message.body} ${spare > 0 ? `Finish by midnight to grow your ${days}.` : `No skips left, so your ${days} ends at midnight.`}` };
 }

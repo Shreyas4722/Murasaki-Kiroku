@@ -37,7 +37,7 @@ function celebrate() {
   const host = document.createElement('div'); // sits above the dialog
   host.popover = 'manual'; host.setAttribute('aria-hidden', 'true');
   host.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:none;overflow:hidden;pointer-events:none';
-  document.querySelector('dialog[open]')?.parentElement.append(host); host.showPopover?.(); setTimeout(() => host.remove(), 6000);
+  (document.querySelector('dialog[open]')?.parentElement || document.body).append(host); host.showPopover?.(); setTimeout(() => host.remove(), 6000);
   for (let i = 0; i < 48; i++) { // falling petals
     const b = document.createElement('i'), s = 8 + Math.random() * 10, x = Math.random() * 160 - 80;
     b.style.cssText = `position:fixed;top:-2rem;left:${Math.random() * 100}%;width:${s}px;height:${s}px;border-radius:0 100% 0 100%;background:var(${i % 3 ? '--glow' : '--fg'})`; host.append(b);
@@ -62,18 +62,26 @@ export default function App({ store, account, who }) {
   }, [at.page]);
 
   const today = Days.today(), stats = Days.evaluate(plans, logs); useReached(data, stats, today);
+  // A repair that the focus timer completes gets a short message; one completed by a task is part of the celebration below.
+  const mended = ready ? stats.mended?.d || '' : null, was = useRef(null), told = useRef('');
+  useEffect(() => {
+    if (was.current === '' && mended && told.current !== mended) { told.current = mended; toast({ body: `Streak repaired. You’re back to ${plural(stats.streak, 'day')}.` }); celebrate(); }
+    was.current = mended;
+  }, [mended]);
   async function setStatus(id, what, day, quiet) {
     if (day !== Days.today()) { tick(n => n + 1); toast({ body: 'A new day has started, so your list has reset.' }); return false; }
     const d = latest.current; if (lock.current || !d.ready || !Days.tasksOn(d.plans, day).some(t => t.id === id)) return false;
     const r = Days.rec(d.logs, day, id), now = Date.now(), next = { pending: { started: null, done: null }, undo: { done: null }, on: { started: r.started || now, done: null }, done: { started: r.started || null, done: now } }[what];
+    const month = d.logs[day.slice(0, 7)] || {}, after = what === 'done' && Days.evaluate(d.plans, { ...d.logs, [day.slice(0, 7)]: { ...month, days: { ...month.days, [day]: { ...month.days?.[day], [id]: next } } } });
+    const told0 = told.current; if (after?.mended) told.current = after.mended.d;
     lock.current = true; setSaving(id); setFailed('');
     try { await merge('log-' + day.slice(0, 7), { days: { [day]: { [id]: next } } }); }
-    catch (e) { setFailed(id); toast({ type: 'error', body: failure(e) }); return false; }
+    catch (e) { told.current = told0; setFailed(id); toast({ type: 'error', body: failure(e) }); return false; }
     finally { lock.current = false; setSaving(''); }
     if (what !== 'done') return true;
     if (!Days.tasksOn(d.plans, day).every(t => t.id === id || Days.rec(d.logs, day, t.id).done)) { if (!quiet) toast({ body: `${pick(PRAISE)} ${pick(PUSH)}` }); return true; }
-    const n = Days.evaluate(d.plans, d.logs).streak + 1;
-    setParty({ text: `Every task for today is complete. Your streak is now ${plural(n, 'day')}. ${pick(PUSH)}`, badge: BADGES.find(b => b[0] === n) }); setTimeout(celebrate, 50);
+    const n = after.streak;
+    setParty({ title: after.mended && 'Streak repaired.', text: after.mended ? `Every task is done and your focus time is in, so your ${after.mended.streak} days are back. Your streak is now ${plural(n, 'day')}.` : `Every task for today is complete. Your streak is now ${plural(n, 'day')}. ${pick(PUSH)}`, badge: BADGES.find(b => b[0] === n) }); setTimeout(celebrate, 50);
     return true;
   }
 
@@ -91,7 +99,7 @@ export default function App({ store, account, who }) {
       </div>}
       <Music data={data} page={at.page} />
       <Dialog isOpen={!!party} onOpenChange={o => !o && setParty(null)} width={560} padding={0}>
-        {party && <div className="party">{party.badge && <Crest n={party.badge[0]} on />}<h2>{party.badge ? `${party.badge[1]} unlocked` : 'You did it all.'}</h2><p>{party.text}</p><Button label="Keep going" onClick={() => setParty(null)} /></div>}
+        {party && <div className="party">{party.badge && <Crest n={party.badge[0]} on />}<h2>{party.badge ? `${party.badge[1]} unlocked` : party.title || 'You did it all.'}</h2><p>{party.text}</p><Button label="Keep going" onClick={() => setParty(null)} /></div>}
       </Dialog>
     </>
   );

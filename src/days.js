@@ -1,6 +1,6 @@
 /* The rules: IST days, task statuses, skips and streaks. No page code here. */
 const Days = (() => {
-  const IST = 5.5 * 3600e3, DAY = 864e5, LATE = 2 * 3600e3, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14;
+  const IST = 5.5 * 3600e3, DAY = 864e5, LATE = 2 * 3600e3, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14, MEND_MIN = 25, MEND_FROM = 3;
   // The date in India at a moment, whatever timezone the device is in.
   const india = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
   const key = ms => { const p = Object.fromEntries(india.formatToParts(ms).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; };
@@ -28,6 +28,8 @@ const Days = (() => {
     return out;
   }
 
+  const focusOn = (logs, d) => Object.values(logs[d.slice(0, 7)]?.time?.[d] || {}).reduce((n, e) => n + (e && !e.gone && e.focus ? e.min || 0 : 0), 0);
+
   function status(r, d, rest) {
     if (r.done) return r.started && r.done - r.started > LATE ? 'Finished' : 'Completed';
     if (rest && !r.started) return 'Rest';
@@ -36,25 +38,33 @@ const Days = (() => {
     return 'Pending';
   }
 
+  /* Streak repair. When a missed day ends a streak of 3 or more, the next day with tasks can bring it back:
+     all of that day's tasks, and 25 minutes on the focus timer. Once a month, counted by the day of the repair.
+     Nothing extra is saved; it is worked out from the record every time. */
   function evaluate(plans, logs) {
     const now = today(), days = {}, skips = {}, rest = rests(plans);
-    let streak = 0, best = 0, frozen = false, first = null;
+    const mends = {}; let streak = 0, best = 0, frozen = false, first = null, lost = null, repair = null;
     for (const p of Object.values(plans)) for (const t of Object.values(p.tasks || {}))
       if (!t.gone && (!first || t.from < first)) first = t.from;
     for (let d = first; d && d <= now; d = add(d, 1)) {
       const list = tasksOn(plans, d), total = list.length;
       if (!total) continue; // no tasks set: the day neither adds to nor breaks the streak
       const done = list.filter(t => rec(logs, d, t.id).done).length, m = d.slice(0, 7);
-      let state;
-      if (done === total) { state = 'complete'; streak++; frozen = false; }
+      let state, mended; const can = lost && !mends[m] ? lost : null;
+      if (done === total) {
+        state = 'complete'; streak++; frozen = false;
+        if (can && focusOn(logs, d) >= MEND_MIN) { streak += can.streak; mended = can; mends[m] = d; days[can.d].repaired = d; }
+      }
       else if (rest[d]) state = 'rest'; // the streak waits, and no skip is used
       else if (d === now) state = 'open';
       else if ((skips[m] || 0) < SKIPS) { state = 'skip'; skips[m] = (skips[m] || 0) + 1; frozen = true; }
-      else { state = 'missed'; streak = 0; frozen = false; }
+      else { state = 'missed'; lost = streak >= MEND_FROM ? { d, streak } : null; streak = 0; frozen = false; }
+      if (d === now && can && !mended) repair = { ...can, focus: focusOn(logs, d), need: MEND_MIN };
+      if (state === 'complete' || state === 'skip') lost = null; // the chance is that one day
       best = Math.max(best, streak);
-      days[d] = { state, done, total, streak };
+      days[d] = { state, done, total, streak, ...(mended && { mended }) };
     }
-    return { days, skips, streak, best, frozen, first, rest, resting: days[now]?.state === 'rest' };
+    return { days, skips, streak, best, frozen, first, rest, resting: days[now]?.state === 'rest', repair, mended: days[now]?.mended || null };
   }
 
   // Share of tasks done, grouped for the graph. pct is null where nothing was planned.
@@ -67,6 +77,6 @@ const Days = (() => {
     if (range === 'month') { let m = now.slice(0, 7); for (let i = 0; i < 12; i++) { out.unshift({ from: m + '-01', ...sum(Object.keys(days).filter(d => d.startsWith(m))) }); m = prevMonth(m); } }
     return out;
   }
-  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS };
+  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS, MEND_MIN };
 })();
 export default Days;

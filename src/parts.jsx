@@ -40,7 +40,7 @@ export function TaskCard({ task, rec, time, today, busy, failed, onSet, logs = {
 }
 
 const STATE = { complete: 'all done', skip: 'skip used', rest: 'rest day', missed: 'missed, streak reset', open: 'in progress' };
-export const say = (days, d, rest) => fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + (days[d] ? `${days[d].done} of ${days[d].total} done, ${STATE[days[d].state]}` : rest?.[d] ? 'rest day planned' : 'no tasks set');
+export const say = (days, d, rest) => fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + (days[d] ? `${days[d].done} of ${days[d].total} done, ${days[d].repaired ? 'missed, streak repaired' : STATE[days[d].state]}` : rest?.[d] ? 'rest day planned' : 'no tasks set');
 // Arrow keys move between days in any grid of days.
 export const dayKeys = (e, moves, pick, box) => {
   const n = moves[e.key], d = e.target.dataset?.day; if (!n || !d) return;

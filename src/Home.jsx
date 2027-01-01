@@ -33,6 +33,7 @@ function DateTitle({ today, name }) {
 export default function Home({ data, stats, today, saving, failed, setStatus, photoStore }) {
   const { plans, logs, journal, settings, ready, merge } = data, look = useLook(); useParallax();
   const list = Days.tasksOn(plans, today), rec = t => Days.rec(logs, today, t.id), done = list.filter(t => rec(t).done).length, all = list.length > 0 && done === list.length;
+  const left = stats.repair ? Math.max(0, stats.repair.need - stats.repair.focus) : 0;
   const m = today.slice(0, 7), used = stats.skips[m] || 0, month = rate(stats.days, monthDays(m)), next = badges(stats.days).find(b => !b.on && b.n > stats.streak);
   const ms = Days.untilReset(), hrs = Math.floor(ms / 36e5), mins = Math.floor(ms % 36e5 / 6e4), waiting = backlog(settings, plans, today).filter(x => !x.done).length, first = list.find(t => rec(t).started && !rec(t).done) || list.find(t => !rec(t).done);
   const main = !ready ? null : !list.length ? ['Create your first goal', '#/goals'] : all ? ['Write today’s page', '#/journal'] : ['Start focus', '#/focus/' + first.id];
@@ -55,6 +56,7 @@ export default function Home({ data, stats, today, saving, failed, setStatus, ph
           {!ready ? <Loading /> : list.length ? <ul className="tasks">{list.map(t => <TaskCard key={t.id} task={t} rec={rec(t)} time={blockOf(plans, today, t.id) && span(blockOf(plans, today, t.id))} today={today} busy={saving === t.id} failed={failed === t.id} onSet={setStatus} logs={logs} />)}</ul>
             : <Empty title="Your month starts here." action={<Button label="Choose tasks" href="#/goals" />}>Create your first goal to begin building your streak.</Empty>}
           {ready && stats.resting && <div className="hard-day" data-on><p><strong>{stats.rest[today] === 'rest' ? 'Today is a rest day.' : 'You’re on holiday.'}</strong> Nothing is due, and your streak waits. Finish everything anyway and today still counts.</p><a className="text-link" href="#/calendar">Change it</a></div>}
+          {ready && stats.repair && !stats.resting && <div className="hard-day" data-on><p><strong>Repair your {stats.repair.streak}-day streak.</strong> {all ? 'Your tasks are done. ' : 'Finish every task today'}{left ? all ? `Focus for ${left} more minute${left === 1 ? '' : 's'} by midnight to bring it back.` : ` and focus for ${left} ${stats.repair.focus ? 'more ' : ''}minute${left === 1 ? '' : 's'} to bring it back.` : ' to bring it back. Your focus time is done.'} You can do this once a month.</p>{left > 0 && <a className="text-link" href="#/focus">Start focusing</a>}</div>}
           {ready && !stats.resting && list.length > 0 && (small || !all) && <div className="hard-day" data-on={small || undefined}>{small ? <><p><strong>Minimum Day is on.</strong> The smaller versions are enough today, and your streak still counts. {smallDays(logs, m) > 1 && `You’ve used ${smallDays(logs, m)} this month.`}</p><button type="button" className="text-link" disabled={turning} onClick={setSmall}>Back to full tasks</button></>
             : list.some(t => t.min) ? <><p>Hard day? Do the smaller versions instead.</p><button type="button" className="text-link" disabled={turning} onClick={setSmall}>Make it a Minimum Day</button></> : <><p>Hard days happen. Give your tasks smaller versions for them.</p><a className="text-link" href="#/goals">Set them up</a></>}</div>}
           {also.length > 0 && <div className="group"><h3 className="small-h">Also today</h3><PlanList items={also} data={data} today={today} onAsk={setAsk} /></div>}
@@ -82,7 +84,7 @@ export default function Home({ data, stats, today, saving, failed, setStatus, ph
           </dl>
         </section>
         <Card title="Last 26 weeks" side={<a className="text-link" href="#/calendar">Open calendar</a>}><Heat days={stats.days} from={from} to={today} today={today} onPick={d => { location.hash = '#/calendar/' + d; }} label="Activity in the last 26 weeks" /><HeatKey /></Card>
-        <p className="foot c12">Each day resets at 12 am IST. You get 2 skips a month, 24 a year. A skip freezes your streak; without one, a missed day resets it. Rest days and holidays you plan ahead don’t use a skip.</p>
+        <p className="foot c12">Each day resets at 12 am IST. You get 2 skips a month, 24 a year. A skip freezes your streak; without one, a missed day resets it. Rest days and holidays you plan ahead don’t use a skip. Once a month, you can repair a lost streak the next day.</p>
       </div>
     </>
   );

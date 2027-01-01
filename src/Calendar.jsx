@@ -67,7 +67,7 @@ export default function Calendar({ data, stats, today, arg, sub }) {
         {isSmall(logs, sel) && <p>This was a Minimum Day, with smaller versions of your tasks.</p>}
         <RestDay key={sel} data={data} date={sel} today={today} full={stats.days[sel]?.state === 'complete'} />
         {stats.days[sel]?.state === 'skip' && <p>A skip was used, so your streak stayed frozen.</p>}
-        {stats.days[sel]?.state === 'missed' && <p>No skips were left, so your streak started again.</p>}
+        {stats.days[sel]?.state === 'missed' && <p>{stats.days[sel].repaired ? `You missed this day, then repaired your streak on ${fmt(stats.days[sel].repaired, { day: 'numeric', month: 'long' })}.` : 'No skips were left, so your streak started again.'}</p>}
         {sel <= today && <a className="text-link" href={'#/journal/' + sel}>{page ? 'Read this day’s page' : 'Write about this day'}</a>}
       </Card>}
       {day && sel <= today && <DayTime key={sel} data={data} date={sel} today={today} />}

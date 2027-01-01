@@ -1,6 +1,6 @@
 // src/days.js
 var Days = (() => {
-  const IST = 5.5 * 36e5, DAY = 864e5, LATE2 = 2 * 36e5, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14;
+  const IST = 5.5 * 36e5, DAY = 864e5, LATE2 = 2 * 36e5, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14, MEND_MIN = 25, MEND_FROM = 3;
   const india = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
   const key2 = (ms) => {
     const p = Object.fromEntries(india.formatToParts(ms).map((x) => [x.type, x.value]));
@@ -26,6 +26,7 @@ var Days = (() => {
     }
     return out;
   }
+  const focusOn = (logs, d) => Object.values(logs[d.slice(0, 7)]?.time?.[d] || {}).reduce((n, e) => n + (e && !e.gone && e.focus ? e.min || 0 : 0), 0);
   function status(r, d, rest) {
     if (r.done) return r.started && r.done - r.started > LATE2 ? "Finished" : "Completed";
     if (rest && !r.started) return "Rest";
@@ -35,18 +36,26 @@ var Days = (() => {
   }
   function evaluate(plans, logs) {
     const now = today(), days = {}, skips = {}, rest = rests(plans);
-    let streak = 0, best = 0, frozen = false, first = null;
+    const mends = {};
+    let streak = 0, best = 0, frozen = false, first = null, lost = null, repair = null;
     for (const p of Object.values(plans)) for (const t of Object.values(p.tasks || {}))
       if (!t.gone && (!first || t.from < first)) first = t.from;
     for (let d = first; d && d <= now; d = add(d, 1)) {
       const list = tasksOn(plans, d), total = list.length;
       if (!total) continue;
       const done = list.filter((t) => rec(logs, d, t.id).done).length, m = d.slice(0, 7);
-      let state;
+      let state, mended;
+      const can = lost && !mends[m] ? lost : null;
       if (done === total) {
         state = "complete";
         streak++;
         frozen = false;
+        if (can && focusOn(logs, d) >= MEND_MIN) {
+          streak += can.streak;
+          mended = can;
+          mends[m] = d;
+          days[can.d].repaired = d;
+        }
       } else if (rest[d]) state = "rest";
       else if (d === now) state = "open";
       else if ((skips[m] || 0) < SKIPS) {
@@ -55,13 +64,16 @@ var Days = (() => {
         frozen = true;
       } else {
         state = "missed";
+        lost = streak >= MEND_FROM ? { d, streak } : null;
         streak = 0;
         frozen = false;
       }
+      if (d === now && can && !mended) repair = { ...can, focus: focusOn(logs, d), need: MEND_MIN };
+      if (state === "complete" || state === "skip") lost = null;
       best = Math.max(best, streak);
-      days[d] = { state, done, total, streak };
+      days[d] = { state, done, total, streak, ...mended && { mended } };
     }
-    return { days, skips, streak, best, frozen, first, rest, resting: days[now]?.state === "rest" };
+    return { days, skips, streak, best, frozen, first, rest, resting: days[now]?.state === "rest", repair, mended: days[now]?.mended || null };
   }
   function series(days, range) {
     const now = today(), out = [];
@@ -94,7 +106,7 @@ var Days = (() => {
     }
     return out;
   }
-  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS };
+  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS, MEND_MIN };
 })();
 var days_default = Days;
 
@@ -162,7 +174,11 @@ function messages({ plans, logs, settings }, d = days_default.today(), now = now
   return out;
 }
 function withStreak(message, { plans, logs }) {
-  const { streak, skips } = days_default.evaluate(plans, logs);
+  const { streak, skips, repair } = days_default.evaluate(plans, logs);
+  if (repair) {
+    const more = Math.max(0, repair.need - repair.focus);
+    return { ...message, body: `${message.body} Finish by midnight${more ? `, with ${more} more minutes of focus,` : ""} to repair your ${repair.streak}-day streak.` };
+  }
   if (!streak) return message;
   const spare = days_default.SKIPS - (skips[days_default.today().slice(0, 7)] || 0), days = `${streak}-day streak`;
   return { ...message, body: `${message.body} ${spare > 0 ? `Finish by midnight to grow your ${days}.` : `No skips left, so your ${days} ends at midnight.`}` };
