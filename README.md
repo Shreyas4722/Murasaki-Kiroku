@@ -71,7 +71,7 @@ You need Node.js 22 or later and a free [Supabase](https://supabase.com) project
 
 Reminders are optional. Everything else works without them.
 
-1. In Supabase, open **Edge Functions**, choose **Deploy a new function**, then **Via Editor**. Name it `remind`, replace the code with [this file](supabase/functions/remind/index.ts) and deploy it.
+1. In Supabase, open **Edge Functions**, choose **Deploy a new function**, then **Via Editor**. Replace the code with [this file](supabase/functions/remind/index.ts), name it and deploy it. The last part of its web address must match the one in the SQL file below (`quick-function` for this project); renaming a function later doesn't change its address.
 2. In that function's settings, turn **Verify JWT** off. The function has its own check: it only answers the schedule in your database, which holds a random secret.
 3. In **SQL Editor**, run [the reminders update](supabase/migrations/20270103000000_reminders.sql). With your own copy, change the two addresses marked in it first.
 

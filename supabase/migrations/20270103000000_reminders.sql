@@ -41,7 +41,7 @@ revoke all on app_private.reminder_setup, app_private.push_devices, app_private.
 
 -- Using your own copy? Change these two addresses to your Supabase project and your site.
 insert into app_private.reminder_setup (sender, site)
-values ('https://vjyrwvjhrwlbraaocymf.supabase.co/functions/v1/remind', 'https://shreyas4722.github.io/Murasaki-Kiroku/')
+values ('https://vjyrwvjhrwlbraaocymf.supabase.co/functions/v1/quick-function', 'https://shreyas4722.github.io/Murasaki-Kiroku/')
 on conflict (one) do update set sender = excluded.sender, site = excluded.site;
 
 create or replace function app_private.start_reminders() returns void
