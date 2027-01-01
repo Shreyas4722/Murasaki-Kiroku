@@ -134,6 +134,7 @@ var mins = (s) => {
   const [h, m] = s.split(":").map(Number);
   return h * 60 + m;
 };
+var dur = (m) => [Math.floor(m / 60) && `${Math.floor(m / 60)} h`, m % 60 && `${m % 60} min`].filter(Boolean).join(" ") || "0 min";
 var nowMin = () => Math.min(END - 1, Math.floor(END - days_default.untilReset() / 6e4));
 var month2 = (d) => d.slice(0, 7);
 function blockOf(plans, d, id) {
@@ -144,34 +145,60 @@ function blockOf(plans, d, id) {
 }
 var dayBlocks = (plans, d, off = days_default.rests(plans)[d]) => days_default.tasksOn(plans, d).map((task) => ({ id: task.id, task, b: blockOf(plans, d, task.id) })).filter((x) => x.b).map(({ id, task, b }) => ({ ...b, id, task, ...off && { rest: true } })).concat(eventsOn(plans, d).filter(isTimed).map((e) => ({ ...e, task: e }))).sort((a, b) => a.start - b.start || a.end - b.end);
 var isDone = (logs, d, b) => !!(b.event ? b.doneAt : days_default.rec(logs, d, b.id).done);
-var due = (plans, logs, d, now) => dayBlocks(plans, d).filter((b) => !b.rest && typeof b.remind === "number" && !isDone(logs, d, b) && now >= b.start - b.remind && now < b.start - b.remind + 10);
+
+// src/format.js
+var fmt = (d, o) => (/* @__PURE__ */ new Date(d + "T00:00:00Z")).toLocaleDateString("en-GB", { timeZone: "UTC", ...o });
 
 // src/nudge.js
-var NUDGE = { morning: "", evening: "20:00", blocks: true };
-var wants = (settings) => ({ ...NUDGE, ...settings?.nudge });
-var LATE = 15;
-var names = (list) => {
-  const n = list.map((t) => t.name.length > 40 ? t.name.slice(0, 39) + "…" : t.name);
-  return n.length > 3 ? `${n.slice(0, 2).join(", ")} and ${n.length - 2} more` : n.length > 1 ? `${n.slice(0, -1).join(", ")} and ${n.at(-1)}` : n[0];
+var NUDGE = { morning: "", evening: "20:00", week: "6 18:00", blocks: true, ahead: 15, early: "" };
+var wants = (settings) => {
+  const w = { ...NUDGE, ...settings?.nudge };
+  return { ...w, early: w.early !== "" && (w.ahead === "" || w.early > w.ahead) ? w.early : "" };
 };
+var leadsOf = (b, w) => !w.blocks || b.remind === false ? [] : typeof b.remind === "number" ? [b.remind] : [w.ahead, b.event ? w.early : ""].filter((n) => n !== "");
+var LATE = 15;
 var open = (plans, logs, d) => days_default.tasksOn(plans, d).filter((t) => !days_default.rec(logs, d, t.id).done);
 var at = (time, now) => /^\d\d:\d\d$/.test(time || "") && now >= mins(time) && now < Math.min(END, mins(time) + LATE);
+function soon({ plans, logs, settings }, d = days_default.today(), now = nowMin()) {
+  const w = wants(settings), out = [];
+  for (let k = 0; k <= 2; k++) {
+    const day2 = days_default.add(d, k);
+    for (const b of dayBlocks(plans, day2)) if (!b.rest && !isDone(logs, day2, b)) for (const lead of leadsOf(b, w)) {
+      const left = k * END + b.start - now;
+      if (left > lead || left <= lead - 10) continue;
+      const time = `${hm(b.start)}–${hm(b.end)}`, when = left <= 180 ? left > 0 ? `${time}, in ${dur(left)}` : time : k ? `${k === 1 ? "Tomorrow" : fmt(day2, { weekday: "long" })}, ${time}` : time;
+      out.push({ key: `${day2} ${b.id} ${b.start} ${lead}`, title: b.task.name.slice(0, 80), body: when, to: `#/calendar/${day2}/day` });
+    }
+  }
+  return out;
+}
+var withTime = (x, b) => ({ name: x.name.length > 40 ? x.name.slice(0, 39) + "…" : x.name, time: b ? " " + hm(b.start) : "" });
+var listed = (list, most = 3) => {
+  const n = list.map((x) => `${x.day || ""}${x.name}${x.time || ""}`);
+  return n.length > most ? `${n.slice(0, most - 1).join(", ")} and ${n.length - most + 1} more` : n.length > 1 ? `${n.slice(0, -1).join(", ")} and ${n.at(-1)}` : n[0];
+};
+var planned = (plans, d) => eventsOn(plans, d).filter((e) => !e.doneAt).sort((a, b) => isTimed(b) - isTimed(a) || a.start - b.start);
+var count = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 function messages({ plans, logs, settings }, d = days_default.today(), now = nowMin()) {
   const w = wants(settings), out = [], all2 = days_default.tasksOn(plans, d), left = open(plans, logs, d);
   const fresh = d.endsWith("-01") && !all2.length;
-  const off = days_default.rests(plans)[d];
+  const off = days_default.rests(plans)[d], ev = planned(plans, d);
   if (!off && at(w.morning, now)) {
     if (fresh) out.push({ key: `${d} morning`, title: "A new month", body: "Set your tasks to start recording.", to: "#/goals" });
-    else if (left.length) out.push({ key: `${d} morning`, title: `${left.length} ${left.length === 1 ? "task" : "tasks"} today`, body: `${names(left)}.`, to: "#/" });
+    else if (left.length) out.push({ key: `${d} morning`, title: `${[count(left.length, "task"), ev.length && count(ev.length, "plan")].filter(Boolean).join(" and ")} today`, body: `${listed(left.map((t) => withTime(t, blockOf(plans, d, t.id))))}.${ev.length ? ` Planned: ${listed(ev.map((e) => withTime(e, isTimed(e) && e)))}.` : ""}`, to: "#/" });
   }
+  if ((off || !left.length) && !fresh && ev.length && at(w.morning, now)) out.push({ key: `${d} morning`, title: `${count(ev.length, "plan")} today`, body: `${listed(ev.map((e) => withTime(e, isTimed(e) && e)))}.`, to: `#/calendar/${d}/day` });
   if (!off && at(w.evening, now)) {
     if (fresh) out.push({ key: `${d} evening`, title: "No tasks set this month", body: "Set them tonight to start recording.", to: "#/goals" });
-    else if (left.length) out.push({ key: `${d} evening`, title: `${left.length} ${left.length === 1 ? "task" : "tasks"} left today`, body: `${names(left)}.`, to: "#/", streak: true });
+    else if (left.length) out.push({ key: `${d} evening`, title: `${left.length} ${left.length === 1 ? "task" : "tasks"} left today`, body: `${listed(left.map((t) => withTime(t)))}.`, to: "#/", streak: true });
   }
-  if (w.blocks) {
-    for (const b of due(plans, logs, d, now)) if (!isDone(logs, d, b)) out.push({ key: `${d} ${b.id} ${b.start}`, title: b.task.name.slice(0, 80), body: `${hm(b.start)}–${hm(b.end)}`, to: `#/calendar/${d}/day` });
+  const [wd, wt] = w.week.split(" ");
+  if (w.week && +wd === days_default.weekday(d) && at(wt, now)) {
+    const from = +wd === 6 ? days_default.add(d, 1) : d, list = [];
+    for (let x = from; list.length < 99 && x < days_default.add(from, 7 - days_default.weekday(from)); x = days_default.add(x, 1)) for (const e of planned(plans, x)) list.push({ ...withTime(e, isTimed(e) && e), day: fmt(x, { weekday: "short" }) + " " });
+    if (list.length) out.push({ key: `${d} week`, title: `${count(list.length, "plan")} ${from === d ? "this" : "next"} week`, body: `${listed(list, 5)}.`, to: `#/calendar/${from}/week` });
   }
-  return out;
+  return out.concat(soon({ plans, logs, settings }, d, now));
 }
 function withStreak(message, { plans, logs }) {
   const { streak, skips, repair } = days_default.evaluate(plans, logs);

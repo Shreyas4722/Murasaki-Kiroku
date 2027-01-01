@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createDecipheriv, createECDH, hkdfSync } from 'node:crypto';
 import { buildSync } from 'esbuild';
 import { database } from './database.mjs';
-import { messages, withStreak } from '../src/nudge.js';
+import { leadsOf, messages, wants, withStreak } from '../src/nudge.js';
 import { encrypt, raw, b64, sign, newKeys } from '../sender/push.js';
 import { remind } from '../sender/remind.js';
 
@@ -33,9 +33,35 @@ test('an empty new month asks for tasks once; other empty days stay quiet', () =
 });
 test('scheduled times remind before the start, unless done or switched off', () => {
   const p = plans(); p['2027-01'].blocks = { '2027-01-05': { a: { start: 600, end: 660, remind: 10 } } }; const f = { plans: p, logs: {}, settings: {} };
-  assert.deepEqual(keys('2027-01-05T09:45:00', f), []); assert.deepEqual(keys('2027-01-05T09:50:00', f), ['2027-01-05 a 600']);
+  assert.deepEqual(keys('2027-01-05T09:45:00', f), []); assert.deepEqual(keys('2027-01-05T09:50:00', f), ['2027-01-05 a 600 10']);
   assert.deepEqual(keys('2027-01-05T09:50:00', { ...f, settings: { nudge: { blocks: false } } }), []);
   assert.deepEqual(keys('2027-01-05T09:50:00', { ...f, logs: { '2027-01': { days: { '2027-01-05': { a: { done: 1 } } } } } }), []);
+});
+const E = (name, from, start, x) => ({ name, cat: 'Health', from, start, end: start === null ? null : start + 60, remind: null, repeat: null, days: null, at: 1, ...x });
+const say = (d, f) => at(d, () => messages(f).map(m => `${m.title} | ${m.body}`));
+test('everything with a time follows Settings, and one item can differ', () => {
+  const p = plans(); p['2027-01'].events = { x: E('Dentist', '2027-01-05', 660), y: E('Class', '2027-01-05', 660, { remind: false }), z: E('Call', '2027-01-05', 660, { remind: 120 }), n: E('Post a letter', '2027-01-05', null) };
+  p['2027-01'].slots = { a: { '2027-01-01': { start: 660, end: 700, days: 'all', remind: null, off: false } } }; const f = { plans: p, logs: {}, settings: {} };
+  assert.deepEqual(say('2027-01-05T10:45:00', f).sort(), ['Dentist | 11:00–12:00, in 15 min', 'Piano | 11:00–11:40, in 15 min']); assert.deepEqual(say('2027-01-05T09:03:00', f), ['Call | 11:00–12:00, in 1 h 57 min']);
+  f.settings.nudge = { ahead: 30, early: 1440 }; assert.deepEqual(keys('2027-01-05T10:45:00', f), []); assert.equal(say('2027-01-05T10:30:00', f).length, 2);
+  assert.deepEqual(say('2027-01-04T11:04:00', f), ['Dentist | Tomorrow, 11:00–12:00']); // not the daily task
+  f.settings.nudge = { ahead: '' }; assert.deepEqual(keys('2027-01-05T10:45:00', f), []); assert.equal(keys('2027-01-05T09:00:00', f).length, 1); f.settings.nudge = { blocks: false }; assert.deepEqual(keys('2027-01-05T09:00:00', f), []);
+});
+test('an earlier reminder must be earlier', () => { assert.equal(wants({ nudge: { ahead: 60, early: 30 } }).early, ''); assert.deepEqual(leadsOf({ event: true, remind: null }, wants({ nudge: { ahead: 0, early: 60 } })), [0, 60]); });
+test('notice reaches across midnight, two days and months, and comes once', () => {
+  const p = plans(); p['2027-01'].events = { x: E('Early train', '2027-01-06', 5), y: E('Trip', '2027-02-01', 540, { remind: 2880 }), w: E('Guitar', '2027-01-05', 600, { repeat: 'week', days: [1], remind: 60 }) }; const f = { plans: { ...p, '2027-02': { tasks: {} } }, logs: {}, settings: { nudge: { evening: '', week: '' } } };
+  const a = keys('2027-01-05T23:52:00', f), b = keys('2027-01-05T23:57:00', f); assert.deepEqual(a, ['2027-01-06 x 5 15']); assert.deepEqual(a, b); assert.deepEqual(say('2027-01-05T23:55:00', f), ['Early train | 00:05–01:05, in 10 min']);
+  assert.deepEqual(say('2027-01-30T09:00:00', f), ['Trip | Monday, 09:00–10:00']); assert.deepEqual(say('2027-02-09T09:00:00', f), ['Guitar | 10:00–11:00, in 1 h']);
+});
+test('the morning message has times and plans, and plans still come on a rest day', () => {
+  const p = plans(); p['2027-01'].events = { x: E('Dentist', '2027-01-05', 660), n: E('Call the bank', '2027-01-05', null), o: E('Old thing', '2027-01-05', 700, { done: { '2027-01-05': 1 } }) }; p['2027-01'].blocks = { '2027-01-05': { b: { start: 540, end: 600, remind: false } } }; const f = { plans: p, logs: {}, settings: { nudge: { morning: '08:00' } } };
+  assert.deepEqual(say('2027-01-05T08:00:00', f), ['2 tasks and 2 plans today | Piano and Studying 09:00. Planned: Dentist 11:00 and Call the bank.']);
+  p['2027-01'].rest = { '2027-01-05': { at: Date.parse('2027-01-02') } }; assert.deepEqual(say('2027-01-05T08:00:00', f), ['2 plans today | Dentist 11:00 and Call the bank.']); assert.deepEqual(say('2027-01-06T08:00:00', f), ['2 tasks today | Piano and Studying.']);
+});
+test('the weekly message lists the plans ahead, and is quiet when there are none', () => {
+  const p = plans(); p['2027-01'].events = { x: E('Dentist', '2027-01-05', 660), w: E('Guitar', '2027-01-04', 1080, { repeat: 'week', days: [0, 3] }), n: E('Pay rent', '2027-01-10', null), l: E('Later', '2027-01-11', 600, { remind: false }) }; const f = { plans: p, logs: {}, settings: { nudge: { evening: '' } } };
+  assert.deepEqual(say('2027-01-03T18:02:00', f), ['4 plans next week | Mon Guitar 18:00, Tue Dentist 11:00, Thu Guitar 18:00 and Sun Pay rent.']); f.settings.nudge.week = '0 08:00'; assert.match(say('2027-01-04T08:00:00', f)[0], /^4 plans this week/); assert.deepEqual(keys('2027-01-03T18:00:00', f), []);
+  assert.deepEqual(keys('2027-01-03T18:00:00', { plans: plans(), logs: {}, settings: { nudge: { evening: '' } } }), []);
 });
 test('the streak line is honest about skips', () => {
   const p = plans(), day = n => `2027-01-0${n}`, done = { a: { done: 1 }, b: { done: 1 } }, m = { body: 'X.' };
@@ -80,6 +106,9 @@ test('the whole path: save a device, send once, and keep people apart', async ()
   await run(); await run();
   const mine = got.filter(g => g[0] === A.endpoint); assert.equal(mine.length, 1); assert.equal(mine[0][1].title, '1 task left today'); assert.equal(mine[0][1].body, 'Piano.'); assert.ok(!got.some(g => g[0] === B.endpoint && /Piano/.test(JSON.stringify(g[1]))));
   assert.ok(!JSON.stringify(await server('push_begin', { p_secret: secret })).includes('Secret name'));
+  // A weekly plan made months ago still reminds.
+  got.length = 0; const old = { events: { g: E('Guitar', '2026-01-05', 0, { repeat: 'week', days: [0, 1, 2, 3, 4, 5, 6], remind: 0 }) } }; const t0 = Math.min(1379, +now.slice(0, 2) * 60 + +now.slice(3)); old.events.g.start = t0; old.events.g.end = t0 + 60;
+  await as(one, 'select public.merge_record($1, $2)', ['plan-2026-01', JSON.stringify(old)]); await run(); if (t0 < 1379) assert.deepEqual(got.filter(g => g[1].title === 'Guitar').map(g => g[0]), [A.endpoint]);
   // Tests: only your own device, and not too often.
   const ask = (w, x) => as(w, 'select public.push_test($1) as ok', [x.endpoint]).then(r => r[0].ok); got.length = 0;
   assert.equal(await ask(two, A), false); assert.equal(await ask(two, B), true); assert.equal(await ask(two, B), false); await run(); assert.deepEqual(got.map(g => [g[0], g[1].title]), [[B.endpoint, 'Reminders are working']]); got.length = 0; await run(); assert.equal(got.length, 0);

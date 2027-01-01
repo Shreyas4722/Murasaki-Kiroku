@@ -55,12 +55,6 @@ test('finding a slot', () => {
   const f = B.fill(Days.tasksOn(base(), '2027-01-05'), list, 360);
   assert.deepEqual(f.map(b => [b.id, b.start, b.end]), [['a', 600, 660], ['b', 660, 750], ['c', 420, 450]]);
 });
-test('reminders come once due, and not for finished tasks', () => {
-  let p = base(); p = save(p, B.setBlock(p, '2027-01-05', 'a', slot('09:00', '10:00', 10))); p = save(p, B.setBlock(p, '2027-01-05', 'b', slot('09:00', '10:00')));
-  const ids = (n, l = {}) => B.due(p, l, '2027-01-05', B.mins(n)).map(b => b.id);
-  assert.deepEqual([ids('08:49'), ids('08:50'), ids('08:59'), ids('09:00')], [[], ['a'], ['a'], []]);
-  assert.deepEqual(ids('08:50', { '2027-01': { days: { '2027-01-05': { a: { done: 1 } } } } }), []);
-});
 test('blocks never change statuses or the streak', () => {
   on('2027-01-10T06:00:00Z'); const p = base(), q = save(p, B.setBlock(p, '2027-01-01', 'a', slot('09:00', '10:00'), 'all'));
   assert.deepEqual(Days.evaluate(q, {}), Days.evaluate(p, {}));

@@ -79,5 +79,3 @@ export function clearBlock(plans, d, id, onwards) {
 // The repeating time a task ended the month with, for copying into the next one.
 export const lastRepeat = (plan, id) => { const s = plan?.slots?.[id], k = Object.keys(s || {}).filter(x => s[x]).sort().at(-1); return k && !s[k].off ? s[k] : null; };
 export const isDone = (logs, d, b) => !!(b.event ? b.doneAt : Days.rec(logs, d, b.id).done);
-// Reminders that are due now. Daily tasks stay quiet on a rest day. Each stays due for 10 minutes, but never past the start by more than that.
-export const due = (plans, logs, d, now) => dayBlocks(plans, d).filter(b => !b.rest && typeof b.remind === 'number' && !isDone(logs, d, b) && now >= b.start - b.remind && now < b.start - b.remind + 10);

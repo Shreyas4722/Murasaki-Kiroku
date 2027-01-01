@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Days from '../src/days.js';
 import * as E from '../src/events.js';
-import { dayBlocks, due } from '../src/blocks.js';
+import { dayBlocks } from '../src/blocks.js';
+import { soon } from '../src/nudge.js';
 
 const real = Date.now; test.after(() => { Date.now = real; });
 const deep = (a, b) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && o[k] && typeof o[k] === 'object' ? deep(o[k], b[k]) : b[k]; return o; };
@@ -45,7 +46,7 @@ test('coming up skips finished plans and stays in order', () => {
 test('timed plans count for overlaps and reminders, and never for the streak', () => {
   const T = { '2027-01': { tasks: { t: { name: 'A', from: '2027-01-01', at: 0 } } } }; Date.now = () => Date.parse('2027-01-06T06:00:00Z');
   let p = put(T, E.saveEvent(null, f({ remind: 10 }), false, 'e1', 1)); p = put(p, E.saveEvent(null, f({ start: null, end: null }), false, 'e2', 1));
-  assert.deepEqual(dayBlocks(p, '2027-01-04').map(b => b.id), ['e1']); assert.equal(due(p, {}, '2027-01-04', 592).length, 1);
-  p = put(p, E.tickEvent(E.eventOn(p, '2027-01-04', 'e1'), 5)); assert.equal(due(p, {}, '2027-01-04', 592).length, 0);
+  assert.deepEqual(dayBlocks(p, '2027-01-04').map(b => b.id), ['e1']); assert.equal(soon({ plans: p, logs: {} }, '2027-01-04', 592).length, 1);
+  p = put(p, E.tickEvent(E.eventOn(p, '2027-01-04', 'e1'), 5)); assert.equal(soon({ plans: p, logs: {} }, '2027-01-04', 592).length, 0);
   assert.deepEqual(Days.evaluate(p, {}), Days.evaluate(T, {}));
 });

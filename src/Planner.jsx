@@ -11,6 +11,8 @@ import { DAWN, END, LENGTHS, clashes, dayBlocks, dur, findSlot, hm, lanes, mins,
 import { dropEvent, eventOn, eventsOn, firstDate, isTimed, monthLater, saveEvent, tickEvent } from './events.js';
 import { askToNotify, blockState, span } from './Schedule.jsx';
 import { fmt } from './format.js';
+import { device } from './nudge.js';
+import { LeadSelect, asLead, toLead } from './Reminders.jsx';
 
 const DAY = { weekday: 'long', day: 'numeric', month: 'long' }, WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const year = (d, today) => ({ ...DAY, ...(d.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }) });
@@ -23,7 +25,7 @@ function Form({ ask, data, today, onClose }) {
   const { plans, merge } = data, old = ask.event ? eventOn(plans, ask.date, ask.event) : null, gone = ask.date < today;
   const [f, setF] = useState(() => {
     const date = gone ? today : ask.date;
-    if (old) { const s = isTimed(old) ? old.start : 540; return { name: old.name, cat: catOf(old), date, timed: isTimed(old), start: hm(s), end: hm(isTimed(old) ? old.end : s + 60), remind: old.remind ?? '', repeat: old.repeat || '', days: old.days || null }; }
+    if (old) { const s = isTimed(old) ? old.start : 540; return { name: old.name, cat: catOf(old), date, timed: isTimed(old), start: hm(s), end: hm(isTimed(old) ? old.end : s + 60), remind: asLead(old.remind), repeat: old.repeat || '', days: old.days || null }; }
     const s = ask.start ?? findSlot(dayBlocks(plans, date), 60, startFor(date, today)) ?? 1380;
     return { name: ask.name || '', cat: ask.cat || 'Personal', date, timed: true, start: hm(s), end: hm(Math.min(END, s + 60)), remind: '', repeat: '', days: null };
   });
@@ -33,7 +35,7 @@ function Form({ ask, data, today, onClose }) {
   const put = x => { setNote(''); setF(o => ({ ...o, ...x })); }, real = /^20\d\d-\d\d-\d\d$/.test(f.date);
   const days = f.days || (real ? [Days.weekday(f.date)] : []), repeat = wide ? f.repeat || null : null;
   const start = f.start ? mins(f.start) : NaN, end = f.end ? mins(f.end) || END : NaN, long = end - start, ok = !f.timed || long > 0;
-  const v = { name: f.name.trim(), cat: f.cat, date: f.date, start: f.timed ? start : null, end: f.timed ? end : null, remind: f.timed && f.remind !== '' ? +f.remind : null, repeat, days, src: old ? undefined : ask.src };
+  const v = { name: f.name.trim(), cat: f.cat, date: f.date, start: f.timed ? start : null, end: f.timed ? end : null, remind: f.timed ? toLead(f.remind) : null, repeat, days, src: old ? undefined : ask.src };
   const first = real ? firstDate(v) : null, list = first ? dayBlocks(plans, first) : [], hit = first && f.timed && ok ? clashes(list, start, end, old?.id) : [];
   const slot = hit.length ? findSlot(list.filter(b => b.id !== old?.id), long, startFor(first, today)) : null;
   const length = n => { if (!f.start) return; const s = Math.min(start, END - n); put({ start: hm(s), end: hm(s + n) }); };
@@ -47,7 +49,7 @@ function Form({ ask, data, today, onClose }) {
     if (!real || f.date < Days.today()) return setNote('Choose today or a later date.');
     if (!first) return setNote('Choose at least one day of the week.');
     if (!ok) return setNote('Choose an end time that is after the start time.');
-    if (v.remind !== null) askToNotify();
+    if (typeof v.remind === 'number') askToNotify();
     change(saveEvent(old, v, wide, 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), Date.now()), first);
   };
   const quick = [['Today', today], ['Tomorrow', Days.add(today, 1)], ['In 3 days', Days.add(today, 3)], ['In a week', Days.add(today, 7)], ['In a month', monthLater(today)]];
@@ -64,11 +66,11 @@ function Form({ ask, data, today, onClose }) {
         <div className="row" role="group" aria-label="Duration">{LENGTHS.map(n => <button key={n} type="button" className="chip" aria-pressed={long === n} onClick={() => length(n)}>{dur(n)}</button>)}<span className="soft total" role="status">{ok ? `${dur(long)} in total` : 'The end must be after the start.'}</span></div></>}
       <div className="pair">
         {wide && <label>Repeat<select className="input pick" value={f.repeat} onChange={e => put({ repeat: e.target.value })}><option value="">Just once</option><option value="week">Every week</option><option value="month">Every month</option></select></label>}
-        {f.timed && <label>Reminder<select className="input pick" value={f.remind} onChange={e => put({ remind: e.target.value })}><option value="">None</option><option value="0">At the start</option><option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option></select></label>}
+        {f.timed && <LeadSelect event value={f.remind} settings={data.settings} onPick={v => put({ remind: v })} />}
       </div>
       {repeat === 'week' && <div className="row weekdays" role="group" aria-label="Repeat on">{WEEK.map((d, i) => <button key={d} type="button" className="chip" aria-label={LONG[i]} aria-pressed={days.includes(i)} onClick={() => put({ days: days.includes(i) ? days.filter(x => x !== i) : [...days, i].sort() })}>{d}</button>)}</div>}
       {repeat && first && <p className="soft">First on {fmt(first, year(first, today))}, then {repeat === 'week' ? 'every week' : `every month${+f.date.slice(8) > 28 ? ', or on the last day of shorter months' : ''}`}.</p>}
-      {f.timed && f.remind !== '' && <p className="soft">Reminders only appear while Murasaki Kiroku is open in your browser.</p>}
+      {f.timed && f.remind !== 'off' && !device.on && <p className="soft">To get this when the site is closed, turn on reminders in Settings.</p>}
       <div className="clash" role="alert">{hit.length > 0 && <><p>This overlaps with {hit.map(b => `${b.task.name} (${span(b)})`).join(' and ')}.</p>{slot !== null && <button type="button" className="chip" onClick={() => put({ start: hm(slot), end: hm(slot + long) })}>Use {hm(slot)}–{hm(slot + long)} instead</button>}</>}{note && <p>{note}</p>}</div>
       <div className="row end">
         {old && <div className="undo"><button type="button" className="text-link" disabled={busy} onClick={() => change(dropEvent(old, wide), ask.date)}>{!series ? 'Delete' : wide ? 'Delete from here on' : 'Delete this day'}</button></div>}

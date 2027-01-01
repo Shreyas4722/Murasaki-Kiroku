@@ -31,7 +31,7 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 
 **Time blocking** is optional. Give a task a time for one day, every day or weekdays, drag it to move it, or let the site suggest free times. Overlaps give a warning. A time never changes a task's status or your streak, and its reminder appears on the page while the site is open, or on your phone with phone reminders on. No database update is needed.
 
-**Phone reminders** reach a device even when the site is closed: in the evening if tasks are left, in the morning if you want it, and before scheduled times. Turn them on in Settings on each device. On iPhone, add the site to your Home Screen first. Messages are encrypted, so Apple, Google and Mozilla deliver them without being able to read them. Signing out ends them on that device.
+**Phone reminders** reach a device even when the site is closed: in the evening if tasks are left, in the morning with the day’s list, once a week with the plans ahead, and before anything scheduled at a time. In Settings, choose how long before (from the start to 2 days), and a second, earlier reminder for plans. One item can have its own reminder, or none. Turn them on in Settings on each device. On iPhone, add the site to your Home Screen first. Messages are encrypted, so Apple, Google and Mozilla deliver them without being able to read them. Signing out ends them on that device.
 
 **Backups** are one zip file, made in your browser and sent nowhere else: a readable journal, a table of every task on every day, your pictures, and `record.json` with everything the site has saved. The file isn't encrypted. There is no restore button yet.
 
@@ -73,7 +73,7 @@ Reminders are optional. Everything else works without them.
 
 1. In Supabase, open **Edge Functions**, choose **Deploy a new function**, then **Via Editor**. Replace the code with [this file](supabase/functions/remind/index.ts), name it and deploy it. The last part of its web address must match the one in the SQL file below (`quick-function` for this project); renaming a function later doesn't change its address.
 2. In that function's settings, turn **Verify JWT** off. The function has its own check: it only answers the schedule in your database, which holds a random secret.
-3. In **SQL Editor**, run [the reminders update](supabase/migrations/20270103000000_reminders.sql). With your own copy, change the two addresses marked in it first.
+3. In **SQL Editor**, run [the reminders update](supabase/migrations/20270103000000_reminders.sql). With your own copy, change the two addresses marked in it first. Then run [the plans update](supabase/migrations/20270104000000_reminder_plans.sql).
 
 You don't need to copy any keys. Supabase gives the function its server key, and the function makes its own signing key on the first run. To change the sender, edit the `sender` folder, run `npm run build:sender` and deploy the new file.
 

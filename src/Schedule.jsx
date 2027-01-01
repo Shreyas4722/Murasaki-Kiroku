@@ -8,10 +8,11 @@ import { Cat } from './parts.jsx';
 import { saveEvent } from './events.js';
 import { catOf } from './stats.js';
 import { failure } from './useGoals.js';
-import { DAWN, END, LENGTHS, STEP, blockOf, clashes, clearBlock, dayBlocks, due, dur, findSlot, gaps, hm, lanes, mins, isDone, nowMin, setBlock, startFor, usual } from './blocks.js';
+import { DAWN, END, LENGTHS, STEP, blockOf, clashes, clearBlock, dayBlocks, dur, findSlot, gaps, hm, lanes, mins, isDone, nowMin, setBlock, startFor, usual } from './blocks.js';
 import { spent } from './time.js';
 import { fmt } from './format.js';
-import { device, wants } from './nudge.js';
+import { device, soon } from './nudge.js';
+import { LeadSelect, asLead, toLead } from './Reminders.jsx';
 
 export const span = b => `${hm(b.start)}–${hm(b.end)}`;
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -32,9 +33,9 @@ function Form({ ask, data, today, onClose, onNew }) {
   const free = (d, t, n) => findSlot(dayBlocks(plans, d).filter(b => b.id !== t?.id), n, startFor(d, today));
   const begin = d => {
     const list = Days.tasksOn(plans, d), t = ask.move ? twin(d) : ask.id ? list.find(x => x.id === ask.id) : list.find(x => !blockOf(plans, d, x.id) && undone(d, x)) || list[0], b = t && blockOf(plans, d, t.id);
-    if (b && !ask.move && ask.start === undefined) return { d, id: t.id, start: hm(b.start), end: hm(b.end), remind: b.remind ?? '' };
+    if (b && !ask.move && ask.start === undefined) return { d, id: t.id, start: hm(b.start), end: hm(b.end), remind: asLead(b.remind) };
     const n = b ? b.end - b.start : t ? usual(t) : 60, s = ask.start ?? free(d, t, n) ?? Math.min(startFor(d, today), END - n);
-    return { d, id: t?.id, start: hm(s), end: hm(Math.min(END, s + n)), remind: b?.remind ?? '' };
+    return { d, id: t?.id, start: hm(s), end: hm(Math.min(END, s + n)), remind: asLead(b?.remind) };
   };
   const [f, setF] = useState(() => begin(choices.find(d => !ask.move || free(d, twin(d), usual(twin(d))) !== null) || choices[0] || ask.date));
   const [repeat, setRepeat] = useState(''), [busy, setBusy] = useState(false), [note, setNote] = useState(''), lock = useRef(false);
@@ -50,8 +51,8 @@ function Form({ ask, data, today, onClose, onNew }) {
   };
   const submit = e => {
     e.preventDefault(); if (!ok || !task) return setNote('Choose an end time that is after the start time.');
-    if (f.remind !== '') askToNotify();
-    change(setBlock(plans, f.d, f.id, { start, end, remind: f.remind === '' ? null : +f.remind }, repeat));
+    if (toLead(f.remind) > 0 || f.remind === '0') askToNotify();
+    change(setBlock(plans, f.d, f.id, { start, end, remind: toLead(f.remind) }, repeat));
   };
   return (
     <form className="schedule" onSubmit={submit}>
@@ -63,10 +64,10 @@ function Form({ ask, data, today, onClose, onNew }) {
       <div className="row" role="group" aria-label="Duration">{LENGTHS.map(n => <button key={n} type="button" className="chip" aria-pressed={long === n} onClick={() => length(n)}>{dur(n)}</button>)}<span className="soft total" role="status">{ok ? `${dur(long)} in total` : 'The end must be after the start.'}</span></div>
       <div className="pair">
         <label>Repeat<select className="input pick" value={repeat} onChange={e => setRepeat(e.target.value)}><option value="">Just this day</option><option value="all">Every day this month</option><option value="week">Weekdays this month</option></select></label>
-        <label>Reminder<select className="input pick" value={f.remind} onChange={e => put({ remind: e.target.value })}><option value="">None</option><option value="0">At the start</option><option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option></select></label>
+        <LeadSelect value={f.remind} settings={data.settings} onPick={v => put({ remind: v })} />
       </div>
       {repeat && <p className="soft">From this day to the end of {fmt(f.d, { month: 'long' })}. Earlier days stay the same.</p>}
-      {f.remind !== '' && <p className="soft">Reminders only appear while Murasaki Kiroku is open in your browser.</p>}
+      {f.remind !== 'off' && !device.on && <p className="soft">To get this when the site is closed, turn on reminders in Settings.</p>}
       <div className="clash" role="alert">{hit.length > 0 && <><p>This overlaps with {hit.map(b => `${b.task.name} (${span(b)})`).join(' and ')}.</p>{slot !== null ? <button type="button" className="chip" onClick={() => put({ start: hm(slot), end: hm(slot + long) })}>Use {hm(slot)}–{hm(slot + long)} instead</button> : <p>There is no other gap that long left on this day.</p>}</>}{note && <p>{note}</p>}</div>
       <div className="row end">
         {old && !ask.move && <div className="undo"><button type="button" className="text-link" disabled={busy} onClick={() => change(clearBlock(plans, f.d, f.id))}>{old.repeat ? 'Clear this day' : 'Clear time'}</button>{old.repeat && <button type="button" className="text-link" disabled={busy} onClick={() => change(clearBlock(plans, f.d, f.id, true))}>Clear from here on</button>}</div>}
@@ -128,10 +129,10 @@ export function useReminders(latest) {
   useEffect(() => {
     const look = () => {
       const { plans, logs, settings, ready } = latest.current, d = Days.today(); if (!ready) return;
-      for (const b of due(plans, logs, d, nowMin())) {
-        const k = `${d} ${b.id} ${b.start}`; if (said.current.has(k)) continue; said.current.add(k);
-        const body = `${b.task.name}, ${span(b)}.`; toast({ body: `Coming up: ${body}` });
-        if (!(device.on && wants(settings).blocks) && canNotify() && Notification.permission === 'granted') try { new Notification('Murasaki Kiroku', { body, tag: k }); } catch { /* some phones only allow the message on the page */ }
+      for (const m of soon({ plans, logs, settings }, d)) {
+        const k = m.key; if (said.current.has(k)) continue; said.current.add(k);
+        const body = `${m.title}. ${m.body}.`; toast({ body: `Coming up: ${body}` });
+        if (!device.on && canNotify() && Notification.permission === 'granted') try { new Notification('Murasaki Kiroku', { body, tag: k }); } catch { /* some phones only allow the message on the page */ }
       }
     };
     const i = setInterval(look, 15000), t = setTimeout(look, 1500); return () => { clearInterval(i); clearTimeout(t); };
