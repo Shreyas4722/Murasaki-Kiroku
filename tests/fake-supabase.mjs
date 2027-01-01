@@ -3,7 +3,8 @@
 import http from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
 import { database } from './database.mjs';
-const { db, as } = await database(), port = +process.argv[2] || 54321;
+import { remind } from '../sender/remind.js';
+const pushes = [], { db, as, server } = await database(), port = +process.argv[2] || 54321;
 const files = new Map(), users = new Map(), sessions = new Map(), codes = new Map(); let mail = null, failing = false;
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), now = () => Math.floor(Date.now() / 1000);
 const pub = u => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, email_confirmed_at: u.confirmed, identities: [], app_metadata: {}, user_metadata: {}, created_at: '2027-01-01T00:00:00Z' });
@@ -21,6 +22,8 @@ async function route(req, url, body) {
   if (p === '/test/mail') return mail;
   if (p === '/test/fail') { failing = url.searchParams.get('on') === '1'; return {}; }
   if (p === '/test/rows') return (await db.query('select user_id, id from public.records')).rows;
+  if (p === '/test/pushes') return { sent: pushes.splice(0), devices: (await db.query('select d.endpoint, u.email from app_private.push_devices d join auth.users u on u.id = d.user_id')).rows };
+  if (p === '/test/run') { const [{ secret }] = (await db.query('select secret from app_private.reminder_setup')).rows; return remind(secret, server, async to => { pushes.push(to); return { status: 201 }; }); }
   if (p === '/auth/v1/signup') {
     if (body.password.length < 10) err(422, 'weak_password');
     const old = users.get(body.email); if (old) return { ...pub(old), id: randomUUID() };
@@ -58,6 +61,7 @@ async function route(req, url, body) {
       if (failing) err(503, 'unavailable');
       if (p === '/rest/v1/rpc/merge_record') return (await as(who, 'select public.merge_record($1, $2) as d', [body.p_id, body.p_data]))[0].d;
       if (p === '/rest/v1/rpc/delete_account') { await as(who, 'select public.delete_account()'); users.delete(s.u.email); return null; }
+      const f = p.match(/^\/rest\/v1\/rpc\/(push_(ready|save|forget|test))$/); if (f) { const k = Object.keys(body); return (await as(who, `select public.${f[1]}(${k.map((x, i) => `${x} => $${i + 1}`)}) as r`, Object.values(body)))[0].r; }
     } catch (e) { if (e.status) throw e; err(403, e.code || 'error', e.message); }
   }
   err(404, 'not_found');

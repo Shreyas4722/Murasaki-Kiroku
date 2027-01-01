@@ -1,5 +1,6 @@
 /* Accounts and saved data on Supabase. The database only ever returns the signed-in person's own rows. */
 import { createClient } from '@supabase/supabase-js';
+import { leaveDevice, leaveOthers, pushStore } from './push.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
@@ -16,8 +17,13 @@ async function ended(error) {
   if (!/^PGRST30[1-3]$/.test(error.code) && !/JWT/i.test(error.message || '')) return false;
   const { error: e } = await supabase.auth.refreshSession();
   if (!e || e.name === 'AuthRetryableFetchError') return false;
-  session.ended = true; await supabase.auth.signOut({ scope: 'local' }); return true;
+  session.ended = true; await leaveDevice(); await supabase.auth.signOut({ scope: 'local' }); return true;
 }
+
+/* Phone reminders. Signing out ends them on that device, so nobody else sees your tasks there. */
+const call = async (name, args) => { const { data, error } = await supabase.rpc(name, args); if (error) throw error; return data; };
+export const stopReminders = () => leaveDevice(call);
+export const stopOtherReminders = () => leaveOthers(call);
 
 /* Photo files, in a private folder named after the account. Fetched with the login, so they never have a public address. */
 const files = () => supabase.storage.from('photos');
@@ -40,6 +46,7 @@ export async function removePhotos(userId) {
 }
 
 export function recordStore(userId) {
+  const push = pushStore(userId, call);
   let rows = new Map(), writes = 0, onRows = () => {}, onProblem = () => {}, loaded = false;
   const show = () => onRows([...rows.values()]);
   async function load() {
@@ -50,9 +57,9 @@ export function recordStore(userId) {
     rows = new Map(data.map(r => [r.id, r])); loaded = true; show();
   }
   return {
-    photos: photoStore(userId),
+    photos: photoStore(userId), push,
     open(a, b) {
-      onRows = a; onProblem = b; load();
+      onRows = a; onProblem = b; load(); push.refresh().catch(() => {});
       const again = () => { if (!document.hidden) load(); }, retry = setInterval(() => { if (!loaded) load(); }, 8000);
       const live = supabase.channel('records-' + userId).on('postgres_changes', { event: '*', schema: 'public', table: 'records', filter: 'user_id=eq.' + userId }, again).subscribe();
       addEventListener('online', again); document.addEventListener('visibilitychange', again);

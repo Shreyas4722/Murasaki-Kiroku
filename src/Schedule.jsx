@@ -11,6 +11,7 @@ import { failure } from './useGoals.js';
 import { DAWN, END, LENGTHS, STEP, blockOf, clashes, clearBlock, dayBlocks, due, dur, findSlot, gaps, hm, lanes, mins, isDone, nowMin, setBlock, startFor, usual } from './blocks.js';
 import { spent } from './time.js';
 import { fmt } from './format.js';
+import { device, wants } from './nudge.js';
 
 export const span = b => `${hm(b.start)}–${hm(b.end)}`;
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -126,11 +127,11 @@ export function useReminders(latest) {
   const toast = useToast(), said = useRef(new Set());
   useEffect(() => {
     const look = () => {
-      const { plans, logs, ready } = latest.current, d = Days.today(); if (!ready) return;
+      const { plans, logs, settings, ready } = latest.current, d = Days.today(); if (!ready) return;
       for (const b of due(plans, logs, d, nowMin())) {
         const k = `${d} ${b.id} ${b.start}`; if (said.current.has(k)) continue; said.current.add(k);
         const body = `${b.task.name}, ${span(b)}.`; toast({ body: `Coming up: ${body}` });
-        if (canNotify() && Notification.permission === 'granted') try { new Notification('Murasaki Kiroku', { body, tag: k }); } catch { /* some phones only allow the message on the page */ }
+        if (!(device.on && wants(settings).blocks) && canNotify() && Notification.permission === 'granted') try { new Notification('Murasaki Kiroku', { body, tag: k }); } catch { /* some phones only allow the message on the page */ }
       }
     };
     const i = setInterval(look, 15000), t = setTimeout(look, 1500); return () => { clearInterval(i); clearTimeout(t); };

@@ -295,3 +295,5 @@ form .astryx-button{min-height:40px}
 :is(.letter-new,.music,.post) .row{align-items:center}
 /* iPhones zoom the page in on any text box below 16px */
 @media(pointer:coarse),(max-width:700px){#root :is(input,textarea,select),dialog :is(input,textarea,select){font-size:max(1rem,16px)!important}}
+/* reminders */
+.nudge{display:grid;gap:var(--s3);justify-items:start;max-width:640px}.nudge :is(p,ol){margin:0}.nudge ol{padding-left:1.4em;list-style:decimal;display:grid;gap:var(--s2)}.nudge .row{align-items:center}.nudge .note:empty{display:none}.nudge-times{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:var(--s3);width:100%}.nudge select{color-scheme:dark;cursor:pointer;appearance:auto}:root[data-shade=light] .nudge select{color-scheme:light}

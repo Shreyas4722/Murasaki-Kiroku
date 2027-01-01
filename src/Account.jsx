@@ -1,7 +1,7 @@
 /* The account section of Settings: change password, sign out, delete the account. */
 import { useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
-import { removePhotos, supabase } from './store/supabase.js';
+import { removePhotos, stopOtherReminders, stopReminders, supabase } from './store/supabase.js';
 import { MIN, Password, Problem, explain, useWork } from './Login.jsx';
 
 export default function Account({ user }) {
@@ -13,15 +13,15 @@ export default function Account({ user }) {
     if (next.length < MIN) return `Use at least ${MIN} characters for your new password.`;
     const bad = await prove(); if (bad) return bad;
     const { error } = await supabase.auth.updateUser({ password: next }); if (error) return error;
-    await supabase.auth.signOut({ scope: 'others' }); show(''); setSaved('Password changed. Your other devices were signed out.');
+    await stopOtherReminders(); await supabase.auth.signOut({ scope: 'others' }); show(''); setSaved('Password changed. Your other devices were signed out.');
   });
   const remove = w.run(async () => {
     const bad = await prove(); if (bad) return bad;
     try { await removePhotos(user.id); } catch { return 'Your photos couldn’t be deleted, so your account is still here. Check your connection, then try again.'; }
     const { error } = await supabase.rpc('delete_account'); if (error) return error;
-    await supabase.auth.signOut({ scope: 'local' });
+    await stopReminders(); await supabase.auth.signOut({ scope: 'local' });
   });
-  const leave = scope => w.run(async () => (await supabase.auth.signOut({ scope })).error);
+  const leave = scope => w.run(async () => { if (scope === 'global') await stopOtherReminders(); await stopReminders(); return (await supabase.auth.signOut({ scope })).error; });
   return (
         <div className="account">
           <p>Signed in as <strong>{user.email}</strong></p>

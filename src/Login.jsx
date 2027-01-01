@@ -3,7 +3,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import Days from './days.js';
 import { quoteFor } from './words.js';
-import { supabase, home } from './store/supabase.js';
+import { supabase, home, stopOtherReminders } from './store/supabase.js';
 
 export const MIN = 10;
 const SAY = {
@@ -107,7 +107,7 @@ export function NewPassword({ onDone }) {
       <form noValidate onSubmit={w.run(async () => {
         if (password.length < MIN) return `Use at least ${MIN} characters for your password.`;
         const { error } = await supabase.auth.updateUser({ password }); if (error) return error;
-        await supabase.auth.signOut({ scope: 'others' }); onDone();
+        await stopOtherReminders(); await supabase.auth.signOut({ scope: 'others' }); onDone();
       })}>
         <Password label="New password" isNew value={password} onChange={setPassword} />
         <Problem>{w.error}</Problem>

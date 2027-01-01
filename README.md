@@ -13,7 +13,7 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 | Music | Garden sounds made in the browser (stream, rain, wind, crickets, koto notes) and your own YouTube links. Open it from Garden or Focus |
 | Statistics | Your consistency score, patterns in your own records, planned against actual time, and completion by day, week, month, category, difficulty and weekday |
 | Achievements | Badges at 3, 7, 14, 30, 60 and 100 days, and **Milestones** such as 100 hours of Study, with a note once you reach them |
-| Settings | Your name, six themes and your account |
+| Settings | Your name, six themes, phone reminders and your account |
 
 **Focus mode** shows one task and a timer, or sprints of 15 + 5, 25 + 5, 45 + 5, 60 + 10 and 90 + 15 minutes. You can start something new that is just for today; it never affects the streak. The background can be the garden or your own pictures, which stay in your browser and are never uploaded. The time you focus is saved. Pauses and rests don't count, and leaving the page pauses the timer. You can also add time by hand in the calendar's **Day** view.
 
@@ -29,7 +29,9 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 
 **The backlog** holds things you want to do without a date. Drag one onto a day, or press Plan. A backlog item or goal step that you schedule stays linked to its plan: finish either and both are done, delete the plan and it goes back to waiting, miss it and you can plan it again. None of this affects your streak.
 
-**Time blocking** is optional. Give a task a time for one day, every day or weekdays, drag it to move it, or let the site suggest free times. Overlaps give a warning. A time never changes a task's status or your streak, and reminders only appear while the site is open. No database update is needed.
+**Time blocking** is optional. Give a task a time for one day, every day or weekdays, drag it to move it, or let the site suggest free times. Overlaps give a warning. A time never changes a task's status or your streak, and its reminder appears on the page while the site is open, or on your phone with phone reminders on. No database update is needed.
+
+**Phone reminders** reach a device even when the site is closed: in the evening if tasks are left, in the morning if you want it, and before scheduled times. Turn them on in Settings on each device. On iPhone, add the site to your Home Screen first. Messages are encrypted, so Apple, Google and Mozilla deliver them without being able to read them. Signing out ends them on that device.
 
 ## Rules
 
@@ -51,7 +53,7 @@ Built with React, Vite, [Astryx](https://www.npmjs.com/package/@astryxdesign/cor
 
 You need Node.js 22 or later and a free [Supabase](https://supabase.com) project.
 
-1. In Supabase, open **SQL Editor**, run every file in [supabase/migrations](supabase/migrations), oldest first. If your site is already set up, run only the newer files you haven't run yet: [journal and settings](supabase/migrations/20270101000000_journal_settings.sql), then [photos](supabase/migrations/20270102000000_photos.sql). They keep your existing data and are safe to run twice.
+1. In Supabase, open **SQL Editor**, run every file in [supabase/migrations](supabase/migrations), oldest first. If your site is already set up, run only the newer files you haven't run yet: [journal and settings](supabase/migrations/20270101000000_journal_settings.sql), then [photos](supabase/migrations/20270102000000_photos.sql), then [reminders](supabase/migrations/20270103000000_reminders.sql) after the steps below. They keep your existing data and are safe to run twice.
 2. Under **Authentication**, in the email sign-in settings, keep **Confirm email** on and set the minimum password length to 10. Turn on **Secure password change**.
 3. Under **Authentication > URL Configuration**, set the Site URL to your site's address. Add these redirect URLs:
    - `http://localhost:5173/**`
@@ -60,6 +62,16 @@ You need Node.js 22 or later and a free [Supabase](https://supabase.com) project
 5. Run `npm install`, then `npm run dev`.
 
 **Email limits:** Supabase's built-in email only reaches members of your Supabase team, about 2 messages an hour. Before other people sign up, add your own email provider under **Authentication > SMTP**.
+
+## Set up phone reminders
+
+Reminders are optional. Everything else works without them.
+
+1. In Supabase, open **Edge Functions**, choose **Deploy a new function**, then **Via Editor**. Name it `remind`, replace the code with [this file](supabase/functions/remind/index.ts) and deploy it.
+2. In that function's settings, turn **Verify JWT** off. The function has its own check: it only answers the schedule in your database, which holds a random secret.
+3. In **SQL Editor**, run [the reminders update](supabase/migrations/20270103000000_reminders.sql). With your own copy, change the two addresses marked in it first.
+
+You don't need to copy any keys. Supabase gives the function its server key, and the function makes its own signing key on the first run. To change the sender, edit the `sender` folder, run `npm run build:sender` and deploy the new file.
 
 ## Put it online
 
@@ -76,6 +88,7 @@ The **Deploy** workflow builds the site for GitHub Pages. It only runs when you 
 | `npm run dev` | Runs the site on your computer. Press G to see the 12-column grid. |
 | `npm test` | Tests the streak rules, and the access rules on a real Postgres database. |
 | `npm run build` | Builds the site into `dist`. |
+| `npm run build:sender` | Makes the reminders function from the `sender` folder. |
 | `npm run build:artifact` | Builds the version that runs as a private Claude page. |
 
 `tests/fake-supabase.mjs` is a stand-in for trying the login pages without a Supabase project. Never use it for a live site.

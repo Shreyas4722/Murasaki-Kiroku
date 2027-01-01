@@ -77,7 +77,7 @@ export default function App({ store, account, who }) {
     return true;
   }
 
-  const props = { data, stats, today, arg: at.arg, sub: at.sub, saving, failed, setStatus, account, who, photoStore: store.photos }, View = PAGES[at.page];
+  const props = { data, stats, today, arg: at.arg, sub: at.sub, saving, failed, setStatus, account, who, photoStore: store.photos, push: store.push }, View = PAGES[at.page];
   const banner = problem && <div className="banner" role="alert"><p>{problem}</p><Button label="Try again" onClick={retry} /></div>;
   return (
     <>
