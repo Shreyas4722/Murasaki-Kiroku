@@ -8,6 +8,7 @@ export const DAWN = 360, MORNING = 420, LATE = 1380, END = 1440, STEP = 15;
 const two = n => String(n).padStart(2, '0');
 export const hm = m => `${two(Math.floor(m / 60))}:${two(m % 60)}`;
 export const mins = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+export const LENGTHS = [15, 20, 30, 45, 60, 120];
 export const dur = m => [Math.floor(m / 60) && `${Math.floor(m / 60)} h`, m % 60 && `${m % 60} min`].filter(Boolean).join(' ') || '0 min';
 export const nowMin = () => Math.min(END - 1, Math.floor(END - Days.untilReset() / 6e4));
 const up = m => Math.ceil(m / STEP) * STEP;

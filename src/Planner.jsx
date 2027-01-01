@@ -7,7 +7,7 @@ import Days from './days.js';
 import { Cat, dayKeys } from './parts.jsx';
 import { CATS, catOf, monthDays, span as run } from './stats.js';
 import { failure } from './useGoals.js';
-import { DAWN, END, clashes, dayBlocks, dur, findSlot, hm, lanes, mins, nowMin, startFor } from './blocks.js';
+import { DAWN, END, LENGTHS, clashes, dayBlocks, dur, findSlot, hm, lanes, mins, nowMin, startFor } from './blocks.js';
 import { dropEvent, eventOn, eventsOn, firstDate, isTimed, monthLater, saveEvent, tickEvent } from './events.js';
 import { askToNotify, blockState, span } from './Schedule.jsx';
 import { fmt } from './format.js';
@@ -36,6 +36,7 @@ function Form({ ask, data, today, onClose }) {
   const v = { name: f.name.trim(), cat: f.cat, date: f.date, start: f.timed ? start : null, end: f.timed ? end : null, remind: f.timed && f.remind !== '' ? +f.remind : null, repeat, days, src: old ? undefined : ask.src };
   const first = real ? firstDate(v) : null, list = first ? dayBlocks(plans, first) : [], hit = first && f.timed && ok ? clashes(list, start, end, old?.id) : [];
   const slot = hit.length ? findSlot(list.filter(b => b.id !== old?.id), long, startFor(first, today)) : null;
+  const length = n => { if (!f.start) return; const s = Math.min(start, END - n); put({ start: hm(s), end: hm(s + n) }); };
   const change = async ([m, x], d) => {
     if (lock.current) return; lock.current = true; setBusy(true); setNote('');
     try { await merge('plan-' + m, x); onClose(d); } catch (e) { setNote(failure(e)); setBusy(false); } finally { lock.current = false; }
@@ -60,7 +61,7 @@ function Form({ ask, data, today, onClose }) {
       <div className="row" role="group" aria-label="Quick dates">{quick.map(([l, d]) => <button key={l} type="button" className="chip" aria-pressed={f.date === d} onClick={() => put({ date: d })}>{l}</button>)}</div>
       <button type="button" className="switch" role="switch" aria-checked={f.timed} onClick={() => put({ timed: !f.timed })}><i aria-hidden="true" />Set a time</button>
       {f.timed && <><div className="pair"><label>Start<input className="input" type="time" value={f.start} onChange={e => put(e.target.value && long > 0 ? { start: e.target.value, end: hm(Math.min(END, mins(e.target.value) + long)) } : { start: e.target.value })} /></label><label>End<input className="input" type="time" value={f.end === '24:00' ? '00:00' : f.end} onChange={e => put({ end: e.target.value })} /></label></div>
-        <p className="soft" role="status">{ok ? `${dur(long)} in total` : 'The end must be after the start.'}</p></>}
+        <div className="row" role="group" aria-label="Duration">{LENGTHS.map(n => <button key={n} type="button" className="chip" aria-pressed={long === n} onClick={() => length(n)}>{dur(n)}</button>)}<span className="soft total" role="status">{ok ? `${dur(long)} in total` : 'The end must be after the start.'}</span></div></>}
       <div className="pair">
         {wide && <label>Repeat<select className="input pick" value={f.repeat} onChange={e => put({ repeat: e.target.value })}><option value="">Just once</option><option value="week">Every week</option><option value="month">Every month</option></select></label>}
         {f.timed && <label>Reminder<select className="input pick" value={f.remind} onChange={e => put({ remind: e.target.value })}><option value="">None</option><option value="0">At the start</option><option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option></select></label>}

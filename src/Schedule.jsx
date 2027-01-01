@@ -8,7 +8,7 @@ import { Cat } from './parts.jsx';
 import { saveEvent } from './events.js';
 import { catOf } from './stats.js';
 import { failure } from './useGoals.js';
-import { DAWN, END, STEP, blockOf, clashes, clearBlock, dayBlocks, due, dur, findSlot, gaps, hm, lanes, mins, isDone, nowMin, setBlock, startFor, usual } from './blocks.js';
+import { DAWN, END, LENGTHS, STEP, blockOf, clashes, clearBlock, dayBlocks, due, dur, findSlot, gaps, hm, lanes, mins, isDone, nowMin, setBlock, startFor, usual } from './blocks.js';
 import { spent } from './time.js';
 import { fmt } from './format.js';
 
@@ -59,7 +59,7 @@ function Form({ ask, data, today, onClose, onNew }) {
         : <label>Task<select className="input pick" value={f.id} onChange={e => { if (e.target.value === 'new') return onNew({ date: f.d, start: ok ? start : ask.start, fresh: true }); const t = tasks.find(x => x.id === e.target.value); put({ id: t.id, end: hm(Math.min(END, (start || 0) + usual(t))) }); }}>{tasks.map(t => <option key={t.id} value={t.id}>{t.name}{blockOf(plans, f.d, t.id) ? ` (now ${span(blockOf(plans, f.d, t.id))})` : ''}</option>)}<option value="new">Something else…</option></select></label>}
       {ask.move && choices.length > 1 ? <label>Day<select className="input pick" value={f.d} onChange={e => { setNote(''); setF(begin(e.target.value)); }}>{choices.map(d => <option key={d} value={d}>{d === today ? 'Today' : 'Tomorrow'}, {fmt(d, DAY)}</option>)}</select></label> : <p className="soft">{fmt(f.d, DAY)}</p>}
       <div className="pair"><label>Start<input className="input" type="time" required value={f.start} onChange={e => moveStart(e.target.value)} /></label><label>End<input className="input" type="time" required value={f.end === '24:00' ? '00:00' : f.end} onChange={e => put({ end: e.target.value })} /></label></div>
-      <div className="row" role="group" aria-label="Duration">{[15, 30, 60, 120].map(n => <button key={n} type="button" className="chip" aria-pressed={long === n} onClick={() => length(n)}>{dur(n)}</button>)}<span className="soft total" role="status">{ok ? `${dur(long)} in total` : 'The end must be after the start.'}</span></div>
+      <div className="row" role="group" aria-label="Duration">{LENGTHS.map(n => <button key={n} type="button" className="chip" aria-pressed={long === n} onClick={() => length(n)}>{dur(n)}</button>)}<span className="soft total" role="status">{ok ? `${dur(long)} in total` : 'The end must be after the start.'}</span></div>
       <div className="pair">
         <label>Repeat<select className="input pick" value={repeat} onChange={e => setRepeat(e.target.value)}><option value="">Just this day</option><option value="all">Every day this month</option><option value="week">Weekdays this month</option></select></label>
         <label>Reminder<select className="input pick" value={f.remind} onChange={e => put({ remind: e.target.value })}><option value="">None</option><option value="0">At the start</option><option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option></select></label>
