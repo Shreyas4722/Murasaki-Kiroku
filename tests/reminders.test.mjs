@@ -122,3 +122,13 @@ test('the phone shows a reminder and a tap opens only this site', async () => {
   await tap('#/calendar/2027-01-05/day'); await tap('https://evil.com'); assert.deepEqual(opened, ['https://me.github.io/Kiroku/#/calendar/2027-01-05/day', 'https://me.github.io/Kiroku/#/']);
   windows = [{ url: 'https://me.github.io/Kiroku/#/goals', focus: async () => {}, postMessage: m => told.push(m) }]; await tap('#/'); assert.deepEqual(told, [{ to: '#/' }]); assert.equal(opened.length, 2);
 });
+
+// Supabase refuses an UPDATE or DELETE without WHERE when it comes through the API, even inside a function. The test database doesn't.
+test('every update and delete in the database files says which rows', async () => {
+  const { readdirSync } = await import('node:fs'); const bad = [];
+  for (const f of readdirSync('supabase/migrations')) {
+    const sql = readFileSync('supabase/migrations/' + f, 'utf8').replace(/--.*$/gm, '').replace(/on delete \w+|for (update|delete)|do update set/gi, '');
+    for (const s of sql.split(';')) { const m = s.match(/\b(update\s+[\w.]+(\s+\w+)?\s+set|delete\s+from)\b[\s\S]*/i); if (m && !/\bwhere\b/i.test(m[0])) bad.push(f + ': ' + m[0].trim().slice(0, 80)); }
+  }
+  assert.deepEqual(bad, []);
+});
