@@ -1,6 +1,6 @@
 // src/days.js
 var Days = (() => {
-  const IST = 5.5 * 36e5, DAY = 864e5, LATE2 = 2 * 36e5, SKIPS = 2;
+  const IST = 5.5 * 36e5, DAY = 864e5, LATE2 = 2 * 36e5, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14;
   const india = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
   const key2 = (ms) => {
     const p = Object.fromEntries(india.formatToParts(ms).map((x) => [x.type, x.value]));
@@ -15,14 +15,26 @@ var Days = (() => {
   const untilReset = () => utc(add(today(), 1)) - IST - Date.now();
   const tasksOn = (plans, d) => Object.entries(plans[d.slice(0, 7)]?.tasks || {}).filter(([, t]) => !t.gone && t.from <= d && (!t.to || d < t.to)).map(([id, t]) => ({ id, ...t })).sort((a, b) => a.at - b.at);
   const rec = (logs, d, id) => logs[d.slice(0, 7)]?.days?.[d]?.[id] || {};
-  function status(r, d) {
+  function rests(plans) {
+    const out = {}, trips = {}, ones = {}, years = {};
+    for (const m in plans) for (const [d, r] of Object.entries(plans[m]?.rest || {})) if (r && d.startsWith(m) && key2(r.at) < d) r.trip ? (trips[r.trip] ||= []).push(d) : (ones[m] ||= []).push(d);
+    for (const m in ones) for (const d of ones[m].sort().slice(0, RESTS)) out[d] = "rest";
+    for (const [id, l] of Object.entries(trips).map(([id2, l2]) => [id2, l2.sort()]).sort((a, b) => a[1][0] < b[1][0] ? -1 : 1)) {
+      const y = l[0].slice(0, 4);
+      years[y] = (years[y] || 0) + 1;
+      if (years[y] <= TRIPS) for (const d of l.slice(0, TRIP_DAYS)) out[d] = id;
+    }
+    return out;
+  }
+  function status(r, d, rest) {
     if (r.done) return r.started && r.done - r.started > LATE2 ? "Finished" : "Completed";
-    if (d < today()) return "Missed";
+    if (rest && !r.started) return "Rest";
+    if (d < today()) return rest ? "Rest" : "Missed";
     if (r.started) return Date.now() - r.started > LATE2 ? "Delayed" : "On it";
     return "Pending";
   }
   function evaluate(plans, logs) {
-    const now = today(), days = {}, skips = {};
+    const now = today(), days = {}, skips = {}, rest = rests(plans);
     let streak = 0, best = 0, frozen = false, first = null;
     for (const p of Object.values(plans)) for (const t of Object.values(p.tasks || {}))
       if (!t.gone && (!first || t.from < first)) first = t.from;
@@ -35,7 +47,8 @@ var Days = (() => {
         state = "complete";
         streak++;
         frozen = false;
-      } else if (d === now) state = "open";
+      } else if (rest[d]) state = "rest";
+      else if (d === now) state = "open";
       else if ((skips[m] || 0) < SKIPS) {
         state = "skip";
         skips[m] = (skips[m] || 0) + 1;
@@ -48,13 +61,13 @@ var Days = (() => {
       best = Math.max(best, streak);
       days[d] = { state, done, total, streak };
     }
-    return { days, skips, streak, best, frozen, first };
+    return { days, skips, streak, best, frozen, first, rest, resting: days[now]?.state === "rest" };
   }
   function series(days, range) {
     const now = today(), out = [];
     const sum = (list) => {
       let done = 0, total = 0;
-      for (const d of list) if (days[d]) {
+      for (const d of list) if (days[d] && days[d].state !== "rest") {
         done += days[d].done;
         total += days[d].total;
       }
@@ -81,7 +94,7 @@ var Days = (() => {
     }
     return out;
   }
-  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, evaluate, series, SKIPS };
+  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS };
 })();
 var days_default = Days;
 
@@ -117,9 +130,9 @@ function blockOf(plans, d, id) {
   const from = Object.keys(p?.slots?.[id] || {}).filter((k) => k <= d && p.slots[id][k]).sort().at(-1), s = from && p.slots[id][from];
   return !s || s.off || s.days === "week" && days_default.weekday(d) > 4 ? null : { ...s, repeat: s.days };
 }
-var dayBlocks = (plans, d) => days_default.tasksOn(plans, d).map((task) => ({ id: task.id, task, b: blockOf(plans, d, task.id) })).filter((x) => x.b).map(({ id, task, b }) => ({ ...b, id, task })).concat(eventsOn(plans, d).filter(isTimed).map((e) => ({ ...e, task: e }))).sort((a, b) => a.start - b.start || a.end - b.end);
+var dayBlocks = (plans, d, off = days_default.rests(plans)[d]) => days_default.tasksOn(plans, d).map((task) => ({ id: task.id, task, b: blockOf(plans, d, task.id) })).filter((x) => x.b).map(({ id, task, b }) => ({ ...b, id, task, ...off && { rest: true } })).concat(eventsOn(plans, d).filter(isTimed).map((e) => ({ ...e, task: e }))).sort((a, b) => a.start - b.start || a.end - b.end);
 var isDone = (logs, d, b) => !!(b.event ? b.doneAt : days_default.rec(logs, d, b.id).done);
-var due = (plans, logs, d, now) => dayBlocks(plans, d).filter((b) => typeof b.remind === "number" && !isDone(logs, d, b) && now >= b.start - b.remind && now < b.start - b.remind + 10);
+var due = (plans, logs, d, now) => dayBlocks(plans, d).filter((b) => !b.rest && typeof b.remind === "number" && !isDone(logs, d, b) && now >= b.start - b.remind && now < b.start - b.remind + 10);
 
 // src/nudge.js
 var NUDGE = { morning: "", evening: "20:00", blocks: true };
@@ -134,11 +147,12 @@ var at = (time, now) => /^\d\d:\d\d$/.test(time || "") && now >= mins(time) && n
 function messages({ plans, logs, settings }, d = days_default.today(), now = nowMin()) {
   const w = wants(settings), out = [], all2 = days_default.tasksOn(plans, d), left = open(plans, logs, d);
   const fresh = d.endsWith("-01") && !all2.length;
-  if (at(w.morning, now)) {
+  const off = days_default.rests(plans)[d];
+  if (!off && at(w.morning, now)) {
     if (fresh) out.push({ key: `${d} morning`, title: "A new month", body: "Set your tasks to start recording.", to: "#/goals" });
     else if (left.length) out.push({ key: `${d} morning`, title: `${left.length} ${left.length === 1 ? "task" : "tasks"} today`, body: `${names(left)}.`, to: "#/" });
   }
-  if (at(w.evening, now)) {
+  if (!off && at(w.evening, now)) {
     if (fresh) out.push({ key: `${d} evening`, title: "No tasks set this month", body: "Set them tonight to start recording.", to: "#/goals" });
     else if (left.length) out.push({ key: `${d} evening`, title: `${left.length} ${left.length === 1 ? "task" : "tasks"} left today`, body: `${names(left)}.`, to: "#/", streak: true });
   }

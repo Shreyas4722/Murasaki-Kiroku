@@ -36,8 +36,8 @@ function Patterns({ data, stats, today }) {
 export default function Statistics({ data, stats, today }) {
   const { plans, logs } = data, [range, setRange] = useState('day'), none = 'Finish your first full day to see this.';
   const name = d => range === 'month' ? fmt(d, { month: 'long', year: 'numeric' }) : (range === 'week' ? 'Week of ' : '') + fmt(d, { day: 'numeric', month: 'short' });
-  const series = Days.series(stats.days, range), start = series[0].from, list = Object.keys(stats.days).filter(d => d >= start && d <= today);
-  const points = series.map(p => ({ id: p.from, pct: p.pct, name: name(p.from), tick: fmt(p.from, range === 'month' ? { month: 'short' } : { day: 'numeric', month: 'short' }), said: p.pct === null ? 'No tasks set' : `${p.pct}%, ${p.done} of ${p.total} tasks done` }));
+  const series = Days.series(stats.days, range), start = series[0].from, list = Object.keys(stats.days).filter(d => d >= start && d <= today && stats.days[d].state !== 'rest');
+  const points = series.map(p => ({ id: p.from, pct: p.pct, name: name(p.from), tick: fmt(p.from, range === 'month' ? { month: 'short' } : { day: 'numeric', month: 'short' }), said: p.pct === null ? range === 'day' && stats.days[p.from]?.state === 'rest' ? 'Rest day' : 'No tasks set' : `${p.pct}%, ${p.done} of ${p.total} tasks done` }));
   const r = rate(stats.days, list), e = effort(plans, logs, list), times = compare(plans, logs, list), full = list.filter(d => stats.days[d].state === 'complete').length;
   const by = (f, order) => groups(plans, logs, stats.days, list, f).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   const cats = by(catOf, CATS), levels = by(levelOf, ['easy', 'medium', 'hard']).map(x => ({ ...x, label: x.key[0].toUpperCase() + x.key.slice(1) }));

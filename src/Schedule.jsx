@@ -78,7 +78,7 @@ function Form({ ask, data, today, onClose, onNew }) {
 
 const HOUR = 80, y = m => m * HOUR / 60;
 export const blockState = (logs, d, today, b) => {
-  const now = nowMin(), st = b.event ? isDone(logs, d, b) ? 'Completed' : d < today ? 'Not done' : d > today ? 'Planned' : 'Pending' : d > today ? 'Planned' : Days.status(Days.rec(logs, d, b.id), d);
+  const now = nowMin(), st = b.event ? isDone(logs, d, b) ? 'Completed' : d < today ? 'Not done' : d > today ? 'Planned' : 'Pending' : d > today ? b.rest ? 'Rest' : 'Planned' : Days.status(Days.rec(logs, d, b.id), d, b.rest);
   return d === today && st === 'Pending' ? now >= b.end ? 'Time passed' : now >= b.start ? 'Now' : 'Planned' : st;
 };
 export function Timeline({ data, date, today, draft = [], onAsk }) {

@@ -1,6 +1,6 @@
 /* The rules: IST days, task statuses, skips and streaks. No page code here. */
 const Days = (() => {
-  const IST = 5.5 * 3600e3, DAY = 864e5, LATE = 2 * 3600e3, SKIPS = 2;
+  const IST = 5.5 * 3600e3, DAY = 864e5, LATE = 2 * 3600e3, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14;
   // The date in India at a moment, whatever timezone the device is in.
   const india = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
   const key = ms => { const p = Object.fromEntries(india.formatToParts(ms).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; };
@@ -18,15 +18,26 @@ const Days = (() => {
     .map(([id, t]) => ({ id, ...t })).sort((a, b) => a.at - b.at);
   const rec = (logs, d, id) => logs[d.slice(0, 7)]?.days?.[d]?.[id] || {};
 
-  function status(r, d) {
+  /* Planned days off, saved in the month's plan as rest[date] = { at, trip }. Each must be chosen before its day begins.
+     Two single days a month and two holidays a year count; anything beyond that is ignored. */
+  function rests(plans) {
+    const out = {}, trips = {}, ones = {}, years = {};
+    for (const m in plans) for (const [d, r] of Object.entries(plans[m]?.rest || {})) if (r && d.startsWith(m) && key(r.at) < d) r.trip ? (trips[r.trip] ||= []).push(d) : (ones[m] ||= []).push(d);
+    for (const m in ones) for (const d of ones[m].sort().slice(0, RESTS)) out[d] = 'rest';
+    for (const [id, l] of Object.entries(trips).map(([id, l]) => [id, l.sort()]).sort((a, b) => a[1][0] < b[1][0] ? -1 : 1)) { const y = l[0].slice(0, 4); years[y] = (years[y] || 0) + 1; if (years[y] <= TRIPS) for (const d of l.slice(0, TRIP_DAYS)) out[d] = id; }
+    return out;
+  }
+
+  function status(r, d, rest) {
     if (r.done) return r.started && r.done - r.started > LATE ? 'Finished' : 'Completed';
-    if (d < today()) return 'Missed';
+    if (rest && !r.started) return 'Rest';
+    if (d < today()) return rest ? 'Rest' : 'Missed';
     if (r.started) return Date.now() - r.started > LATE ? 'Delayed' : 'On it';
     return 'Pending';
   }
 
   function evaluate(plans, logs) {
-    const now = today(), days = {}, skips = {};
+    const now = today(), days = {}, skips = {}, rest = rests(plans);
     let streak = 0, best = 0, frozen = false, first = null;
     for (const p of Object.values(plans)) for (const t of Object.values(p.tasks || {}))
       if (!t.gone && (!first || t.from < first)) first = t.from;
@@ -36,25 +47,26 @@ const Days = (() => {
       const done = list.filter(t => rec(logs, d, t.id).done).length, m = d.slice(0, 7);
       let state;
       if (done === total) { state = 'complete'; streak++; frozen = false; }
+      else if (rest[d]) state = 'rest'; // the streak waits, and no skip is used
       else if (d === now) state = 'open';
       else if ((skips[m] || 0) < SKIPS) { state = 'skip'; skips[m] = (skips[m] || 0) + 1; frozen = true; }
       else { state = 'missed'; streak = 0; frozen = false; }
       best = Math.max(best, streak);
       days[d] = { state, done, total, streak };
     }
-    return { days, skips, streak, best, frozen, first };
+    return { days, skips, streak, best, frozen, first, rest, resting: days[now]?.state === 'rest' };
   }
 
   // Share of tasks done, grouped for the graph. pct is null where nothing was planned.
   function series(days, range) {
     const now = today(), out = [];
-    const sum = list => { let done = 0, total = 0; for (const d of list) if (days[d]) { done += days[d].done; total += days[d].total; } return { done, total, pct: total ? Math.round(done / total * 100) : null }; };
+    const sum = list => { let done = 0, total = 0; for (const d of list) if (days[d] && days[d].state !== 'rest') { done += days[d].done; total += days[d].total; } return { done, total, pct: total ? Math.round(done / total * 100) : null }; };
     const span = (a, n) => Array.from({ length: n }, (_, i) => add(a, i));
     if (range === 'day') for (let i = 29; i >= 0; i--) { const d = add(now, -i); out.push({ from: d, ...sum([d]) }); }
     if (range === 'week') { const mon = add(now, -weekday(now)); for (let i = 11; i >= 0; i--) { const d = add(mon, -7 * i); out.push({ from: d, ...sum(span(d, 7)) }); } }
     if (range === 'month') { let m = now.slice(0, 7); for (let i = 0; i < 12; i++) { out.unshift({ from: m + '-01', ...sum(Object.keys(days).filter(d => d.startsWith(m))) }); m = prevMonth(m); } }
     return out;
   }
-  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, evaluate, series, SKIPS };
+  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS };
 })();
 export default Days;

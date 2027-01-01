@@ -15,11 +15,12 @@ const at = (time, now) => /^\d\d:\d\d$/.test(time || '') && now >= mins(time) &&
 export function messages({ plans, logs, settings }, d = Days.today(), now = nowMin()) {
   const w = wants(settings), out = [], all = Days.tasksOn(plans, d), left = open(plans, logs, d);
   const fresh = d.endsWith('-01') && !all.length;
-  if (at(w.morning, now)) {
+  const off = Days.rests(plans)[d];
+  if (!off && at(w.morning, now)) {
     if (fresh) out.push({ key: `${d} morning`, title: 'A new month', body: 'Set your tasks to start recording.', to: '#/goals' });
     else if (left.length) out.push({ key: `${d} morning`, title: `${left.length} ${left.length === 1 ? 'task' : 'tasks'} today`, body: `${names(left)}.`, to: '#/' });
   }
-  if (at(w.evening, now)) {
+  if (!off && at(w.evening, now)) {
     if (fresh) out.push({ key: `${d} evening`, title: 'No tasks set this month', body: 'Set them tonight to start recording.', to: '#/goals' });
     else if (left.length) out.push({ key: `${d} evening`, title: `${left.length} ${left.length === 1 ? 'task' : 'tasks'} left today`, body: `${names(left)}.`, to: '#/', streak: true });
   }

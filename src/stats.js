@@ -15,8 +15,8 @@ export const span = (from, n) => Array.from({ length: n }, (_, i) => Days.add(fr
 export const monthDays = m => { const out = []; for (let d = m + '-01'; d.startsWith(m); d = Days.add(d, 1)) out.push(d); return out; };
 export const monday = d => Days.add(d, -Days.weekday(d));
 
-// Today only counts once it is complete, so a fresh morning never lowers a percentage.
-const settled = (days, list) => list.filter(d => days[d] && days[d].state !== 'open');
+// Today only counts once it is complete, so a fresh morning never lowers a percentage. Rest days never count.
+export const settled = (days, list) => list.filter(d => days[d] && days[d].state !== 'open' && days[d].state !== 'rest');
 export function rate(days, list) {
   let done = 0, total = 0;
   for (const d of settled(days, list)) { done += days[d].done; total += days[d].total; }

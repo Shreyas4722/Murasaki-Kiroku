@@ -20,11 +20,11 @@ export function journalText({ journal }, today) {
 // A spreadsheet would run a cell that starts with one of these as a formula.
 const cell = v => { const s = String(v ?? ''), t = /^[=+\-@\t\r]/.test(s) ? "'" + s : s; return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
 export function daysTable({ plans, logs }, today) {
-  const rows = [['Date', 'Task', 'Status', 'Minutes recorded']], { first } = Days.evaluate(plans, logs); let start = first;
+  const rows = [['Date', 'Task', 'Status', 'Minutes recorded']], { first } = Days.evaluate(plans, logs); let start = first; const rest = Days.rests(plans);
   for (const m in logs) for (const d in logs[m].time || {}) if (spent(logs, d).length && (!start || d < start)) start = d;
   for (let d = start; d && d <= today; d = Days.add(d, 1)) {
     const time = spent(logs, d), tasks = Days.tasksOn(plans, d), sum = f => time.filter(f).reduce((a, e) => a + e.min, 0);
-    for (const t of tasks) rows.push([d, nameOn(logs, d, t), Days.status(Days.rec(logs, d, t.id), d), sum(e => e.task === t.id) || '']);
+    for (const t of tasks) rows.push([d, nameOn(logs, d, t), Days.status(Days.rec(logs, d, t.id), d, rest[d]), sum(e => e.task === t.id) || '']);
     for (const e of time) if (!tasks.some(t => t.id === e.task)) rows.push([d, e.name, 'Extra', e.min]);
   }
   return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n');

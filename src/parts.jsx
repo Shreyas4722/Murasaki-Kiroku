@@ -39,31 +39,31 @@ export function TaskCard({ task, rec, time, today, busy, failed, onSet, logs = {
   );
 }
 
-const STATE = { complete: 'all done', skip: 'skip used', missed: 'missed, streak reset', open: 'in progress' };
-export const say = (days, d) => fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + (days[d] ? `${days[d].done} of ${days[d].total} done, ${STATE[days[d].state]}` : 'no tasks set');
+const STATE = { complete: 'all done', skip: 'skip used', rest: 'rest day', missed: 'missed, streak reset', open: 'in progress' };
+export const say = (days, d, rest) => fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + (days[d] ? `${days[d].done} of ${days[d].total} done, ${STATE[days[d].state]}` : rest?.[d] ? 'rest day planned' : 'no tasks set');
 // Arrow keys move between days in any grid of days.
 export const dayKeys = (e, moves, pick, box) => {
   const n = moves[e.key], d = e.target.dataset?.day; if (!n || !d) return;
   e.preventDefault(); const t = Days.add(d, n); if (pick(t) === false) return;
   requestAnimationFrame(() => box.current?.querySelector(`[data-day="${t}"]`)?.focus());
 };
-export function Heat({ days, from, to, today, sel, onPick, label }) {
+export function Heat({ days, from, to, today, sel, onPick, label, rest }) {
   const box = useRef(null), first = monday(from), weeks = Math.ceil((Date.parse(to) - Date.parse(first) + 864e5) / 6048e5), cells = [], names = [];
   const tab = sel >= from && sel <= to ? sel : today >= from && today <= to ? today : from;
   for (let w = 0; w < weeks; w++) {
     const mon = Days.add(first, w * 7), start = span(mon, 7).find(d => d.endsWith('-01') && d >= from && d <= to);
     if (start) names.push(<span key={start} style={{ gridColumn: w + 1 }}>{fmt(start, { month: 'short' })}</span>);
-    for (const d of span(mon, 7)) cells.push(d < from || d > to ? <i key={d} /> : <button key={d} type="button" className="heat" data-day={d} data-h={heat(days[d]) ?? undefined} data-s={days[d]?.state} data-now={d === today || undefined} data-later={d > today || undefined} aria-pressed={d === sel} tabIndex={d === tab ? 0 : -1} title={say(days, d)} aria-label={say(days, d)} onClick={() => onPick(d)} />);
+    for (const d of span(mon, 7)) cells.push(d < from || d > to ? <i key={d} /> : <button key={d} type="button" className="heat" data-day={d} data-h={heat(days[d]) ?? undefined} data-s={days[d]?.state || (rest?.[d] && 'rest')} data-now={d === today || undefined} data-later={d > today || undefined} aria-pressed={d === sel} tabIndex={d === tab ? 0 : -1} title={say(days, d, rest)} aria-label={say(days, d, rest)} onClick={() => onPick(d)} />);
   }
   useEffect(() => { const b = box.current, t = b?.querySelector('[data-now]'); if (t) b.scrollLeft = t.offsetLeft - b.clientWidth * .7; }, [from]);
   return <div className="heat-box" ref={box} role="group" aria-label={label + '. Use the arrow keys to move between days.'} onKeyDown={e => dayKeys(e, { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }, t => t < from || t > to ? false : onPick(t), box)}><div className="heat-names" style={{ '--w': weeks }} aria-hidden="true">{names}</div><div className="heat-grid" style={{ '--w': weeks }}>{cells}</div></div>;
 }
-export const HeatKey = () => <div className="heat-key"><span>Less done</span>{[0, 1, 2, 3, 4].map(h => <i key={h} className="heat" data-h={h} />)}<span>All done</span><b><i className="heat" data-h="1" data-s="skip" />Skip used</b></div>;
+export const HeatKey = () => <div className="heat-key"><span>Less done</span>{[0, 1, 2, 3, 4].map(h => <i key={h} className="heat" data-h={h} />)}<span>All done</span><b><i className="heat" data-h="1" data-s="skip" />Skip used</b><b><i className="heat" data-s="rest" />Rest day</b></div>;
 
 // The seven days of one week as bars.
 export function WeekBars({ days, mon, today }) {
   const list = span(mon, 7), best = d => days[d] ? Math.round(days[d].done / days[d].total * 100) : 0;
-  return <ul className="week-bars" aria-label="Tasks done each day this week">{list.map(d => <li key={d} title={say(days, d)} data-now={d === today || undefined}><div><i style={{ height: best(d) + '%' }} /></div><span aria-hidden="true">{fmt(d, { weekday: 'short' })}</span><span className="sr">{say(days, d)}</span></li>)}</ul>;
+  return <ul className="week-bars" aria-label="Tasks done each day this week">{list.map(d => <li key={d} title={say(days, d)} data-now={d === today || undefined} data-s={days[d]?.state}><div><i style={{ height: best(d) + '%' }} /></div><span aria-hidden="true">{fmt(d, { weekday: 'short' })}</span><span className="sr">{say(days, d)}</span></li>)}</ul>;
 }
 
 // Goals for one week, kept with the journal of the month its Monday falls in.

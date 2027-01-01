@@ -1,13 +1,12 @@
 /* The consistency score, and patterns found in your own records. No page code here.
    A pattern is only reported when there are enough days behind it and the difference is larger than ordinary ups and downs. */
 import Days from './days.js';
-import { catOf, monday, rate, span } from './stats.js';
+import { catOf, monday, rate, settled, span } from './stats.js';
 import { dayBlocks, dur, isDone } from './blocks.js';
 import { spent } from './time.js';
 import { fmt } from './format.js';
 
 export const WINDOW = 30, NEED = 7, ENOUGH = 21;
-const settled = (days, list) => list.filter(d => days[d] && days[d].state !== 'open');
 const pct = x => Math.round(x * 100), mean = l => l.reduce((a, b) => a + b, 0) / l.length;
 
 /* Four parts of the last 30 days. A part with too little behind it is left out and the others share its weight. */
@@ -17,7 +16,7 @@ export function score({ plans, logs, journal }, stats, end) {
   const add = (name, done, total, weight, least, unit) => total >= least && parts.push({ name, done, total, weight, unit, pct: pct(done / total) });
   const r = rate(stats.days, list); add('Tasks done', r.done, r.total, 50, 1, 'tasks');
   add('Days you showed up', had.filter(d => stats.days[d].done / stats.days[d].total >= .5).length, had.length, 25, 1, 'days');
-  const blocks = list.filter(d => d < today).flatMap(d => dayBlocks(plans, d).map(b => isDone(logs, d, b))); add('Scheduled things done', blocks.filter(Boolean).length, blocks.length, 15, 5, 'times');
+  const blocks = list.filter(d => d < today).flatMap(d => dayBlocks(plans, d).filter(b => !b.rest).map(b => isDone(logs, d, b))); add('Scheduled things done', blocks.filter(Boolean).length, blocks.length, 15, 5, 'times');
   const goals = list.filter(d => Days.weekday(d) === 0 && Days.add(d, 6) < today).flatMap(d => Object.values(journal[d.slice(0, 7)]?.weeks?.[d]?.goals || {}).filter(g => !g.gone)); add('Weekly goals reached', goals.filter(g => g.done).length, goals.length, 10, 3, 'goals');
   const all = parts.reduce((n, p) => n + p.weight, 0);
   return { score: Math.round(parts.reduce((n, p) => n + p.done / p.total * 100 * p.weight, 0) / all), need: 0, parts };

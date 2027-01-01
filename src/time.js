@@ -13,7 +13,7 @@ export const saveTime = (d, id, e) => ['log-' + month(d), { time: { [d]: { [id]:
 export function compare(plans, logs, list, by = 'cat') {
   const out = new Map(), row = (key, name, cat) => out.get(key) || out.set(key, { key, name, cat, planned: 0, actual: 0 }).get(key);
   for (const d of list) {
-    for (const b of dayBlocks(plans, d)) row(by === 'cat' ? catOf(b.task) : b.id, by === 'cat' ? catOf(b.task) : b.task.name, catOf(b.task)).planned += b.end - b.start;
+    for (const b of dayBlocks(plans, d)) if (!b.rest) row(by === 'cat' ? catOf(b.task) : b.id, by === 'cat' ? catOf(b.task) : b.task.name, catOf(b.task)).planned += b.end - b.start;
     for (const e of spent(logs, d)) row(by === 'cat' ? catOf(e) : e.task || 'n:' + e.name.toLowerCase(), by === 'cat' ? catOf(e) : e.name, catOf(e)).actual += e.min;
   }
   return [...out.values()].sort((a, b) => Math.max(b.planned, b.actual) - Math.max(a.planned, a.actual));
