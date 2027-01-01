@@ -56,7 +56,7 @@ aside a[aria-current]{background:var(--muted);color:var(--fg)}aside a[aria-curre
 .hero{container-type:inline-size;--room:calc(58cqw - var(--margin) - 72px)}.hero h1{--fit:min(var(--t-display),calc(var(--room)/(var(--n)*.54)))}
 .hero{position:relative;isolation:isolate;overflow:clip;min-height:max(600px,94svh);display:grid;align-content:space-between;gap:var(--s5);padding:var(--s5) var(--margin);background:var(--bg)}
 /* the room: a glow behind the dial, a beam from above, and dark corners. Drawn small and scaled up, because soft light needs no detail */
-.room{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}.room i{position:absolute;left:0;top:0;width:25%;height:25%;transform:scale(4);transform-origin:0 0;background:radial-gradient(38% 50% at 75% 52%,color-mix(in srgb,var(--accent) var(--lit,64%),transparent),transparent 74%),linear-gradient(112deg,transparent 27%,color-mix(in srgb,var(--fg) var(--ray,13%),transparent) 35%,transparent 45%)}
+.room{position:absolute;inset:0;z-index:-1;overflow:clip;pointer-events:none}.room i{position:absolute;left:0;top:0;width:25%;height:25%;transform:scale(4);transform-origin:0 0;background:radial-gradient(38% 50% at 75% 52%,color-mix(in srgb,var(--accent) var(--lit,64%),transparent),transparent 74%),linear-gradient(112deg,transparent 27%,color-mix(in srgb,var(--fg) var(--ray,13%),transparent) 35%,transparent 45%)}
 .room::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 80%,var(--bg)),radial-gradient(85% 90% at 58% 48%,transparent 55%,rgb(8 3 6/.55))}:root[data-shade=light] .room{--lit:30%;--ray:0%}:root[data-shade=light] .room::after{background:linear-gradient(transparent 82%,var(--bg))}
 .hello{display:block;font:500 1.25rem/1.4 var(--font-family-body,Figtree,sans-serif);letter-spacing:0;margin-bottom:var(--s3)}
 .line{display:block;white-space:nowrap;font-size:calc(var(--fit)*.5);line-height:1.1}.line.big{font-size:var(--fit);line-height:1.02;letter-spacing:-.035em;margin-left:-.03em}.line i{display:inline-block;font-style:normal}
@@ -65,7 +65,7 @@ aside a[aria-current]{background:var(--muted);color:var(--fg)}aside a[aria-curre
 .dial svg,.dial canvas{position:absolute;inset:0;width:100%!important;height:100%!important}.dial canvas{opacity:0;transition:opacity .4s var(--ease)}.dial.ready canvas{opacity:1}.dial.ready svg{opacity:0}
 .kanji-date{position:absolute;z-index:0;right:calc(42% + var(--s3));top:var(--s5);writing-mode:vertical-rl;font:700 1.25rem/1 var(--serif);letter-spacing:.3em;color:var(--soft)}
 .lead{position:relative;z-index:2;display:grid;gap:var(--s4);justify-items:start;max-width:min(52%,26rem)}#root .lead p{font-size:1.25rem}
-.ambient{position:absolute;inset:0;z-index:-1;overflow:hidden;opacity:.5}
+.ambient{position:absolute;inset:0;z-index:-1;overflow:clip;opacity:.5}
 .ambient i{position:absolute;width:60%;aspect-ratio:1;left:-18%;top:20%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--glow) 26%,transparent),transparent)}.ambient i+i{left:52%;top:-30%}
 body::after{content:'';position:fixed;inset:0;z-index:5;pointer-events:none;opacity:.05;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
 
@@ -293,3 +293,5 @@ form .astryx-button{min-height:40px}
 @media(max-height:760px) and (min-width:901px){aside nav a{min-height:36px!important;padding-block:6px!important}}
 @media(max-width:700px){.viewer{padding:var(--s3)}.viewer-foot,.board-add{grid-template-columns:minmax(0,1fr)}.shots{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.shots .cap{display:none}.board li{flex-basis:calc(var(--r)*120px)}.board li[data-big]{flex-basis:100%;max-width:100%}.post li{grid-template-columns:36px minmax(0,1fr)}.post li>.row{grid-column:2}.envelope{width:36px}}
 :is(.letter-new,.music,.post) .row{align-items:center}
+/* iPhones zoom the page in on any text box below 16px */
+@media(pointer:coarse),(max-width:700px){#root :is(input,textarea,select),dialog :is(input,textarea,select){font-size:max(1rem,16px)!important}}

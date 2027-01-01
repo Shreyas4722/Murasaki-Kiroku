@@ -21,7 +21,7 @@ export const explain = e => SAY[e?.code] || (e?.name === 'AuthRetryableFetchErro
 
 export function Shell({ title, children }) {
   return (
-    <main className="block gate" >
+    <main className="gate">
       <div className="panel" ><span className="ghost" lang="ja" aria-hidden="true">紫</span><div><h1 className="big">Murasaki Kiroku</h1><p>{quoteFor(Days.today())}</p></div></div>
       <div className="field"><div className="form"><h2>{title}</h2>{children}</div></div>
     </main>
