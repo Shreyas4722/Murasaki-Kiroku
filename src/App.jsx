@@ -43,7 +43,7 @@ function celebrate() {
   }
 }
 
-export default function App({ store, account }) {
+export default function App({ store, account, who }) {
   const data = useGoals(store), { plans, logs, settings, ready, problem, merge, retry } = data;
   const [at, setAt] = useState(where), [, tick] = useState(0), [saving, setSaving] = useState(''), [failed, setFailed] = useState(''), [party, setParty] = useState(null);
   const toast = useToast(), lock = useRef(false), first = useRef(true), latest = useRef(data); latest.current = data; useReminders(latest);
@@ -75,7 +75,7 @@ export default function App({ store, account }) {
     return true;
   }
 
-  const props = { data, stats, today, arg: at.arg, sub: at.sub, saving, failed, setStatus, account }, View = PAGES[at.page];
+  const props = { data, stats, today, arg: at.arg, sub: at.sub, saving, failed, setStatus, account, who }, View = PAGES[at.page];
   const banner = problem && <div className="banner" role="alert"><p>{problem}</p><Button label="Try again" onClick={retry} /></div>;
   return (
     <>

@@ -14,7 +14,7 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 | Achievements | Badges at 3, 7, 14, 30, 60 and 100 days |
 | Settings | Your name, six themes and your account |
 
-**Focus mode** shows one task and a timer, with an optional 25/5 Pomodoro. The time you focus is saved. Pauses and rests don't count, and leaving the page pauses the timer. You can also add time by hand in the calendar's **Day** view.
+**Focus mode** shows one task and a timer, or sprints of 15 + 5, 25 + 5, 45 + 5, 60 + 10 and 90 + 15 minutes. You can start something new that is just for today; it never affects the streak. The background can be the garden or your own pictures, which stay in your browser and are never uploaded. The time you focus is saved. Pauses and rests don't count, and leaving the page pauses the timer. You can also add time by hand in the calendar's **Day** view.
 
 **The garden** starts dark each month and wakes in 14 parts over 20 hours of focus. Only the focus timer grows it, and it is worked out from your saved sessions, so nothing extra is stored. Tap a part to see which session woke it. Each firefly is a day of your streak, up to 30. In summer and autumn the old tree turns green, then orange. The picture was made with AI for this project.
 

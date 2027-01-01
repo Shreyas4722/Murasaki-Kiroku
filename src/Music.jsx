@@ -29,7 +29,7 @@ export default function Music({ data, page }) {
   useEffect(() => () => eng.current?.close(), []);
   useEffect(() => { // from Focus
     const h = ({ detail: { what, on: run } }) => { const v = live.current, k = held.current;
-      if (what === 'wake') { if (v.chime) { e().volume(v.level); e().chime(); } return; }
+      if (what === 'wake' || what === 'round') { if (v.chime) { e().volume(v.level); e().chime(); } return; }
       if (!v.follow) return;
       if (!run) { if (v.on) { eng.current.pause(); setOn(false); k.snd = true; } if (v.vid && v.vidOn) { v.ask('pauseVideo'); k.vid = true; } }
       else { if (k.snd) v.sounds(v.picks); if (k.vid) { v.ask('playVideo'); k.vid = false; } } };
@@ -71,7 +71,7 @@ export default function Music({ data, page }) {
         <p role="alert" className="note">{note || bad}</p>
         {links.length > 0 && <ul className="lines">{links.map(l => { const now = vid?.id === l.id; return <li key={l.id}><span><strong>{name(l)}</strong><span className="meta"><span>{now ? (vidOn ? 'Playing' : 'Paused') : kindOf(l)}</span><a href={pageOf(l)} target="_blank" rel="noreferrer">Open on YouTube</a></span></span><span className="row"><button type="button" className="chip" aria-label={`${now ? 'Stop' : 'Play'} ${name(l)}`} onClick={() => now ? stop() : start(l)}>{now ? 'Stop' : 'Play'}</button><button type="button" className="text-link" aria-label={`Remove ${name(l)}`} onClick={async () => { if (await save({ links: { [l.id]: { gone: true } } }) && now) stop(); }}>Remove</button></span></li>; })}</ul>}
         <p className="soft">Playing a link connects to YouTube, which may show ads. The player stays visible while it plays.</p></section>
-      <section><button type="button" className="switch" role="switch" aria-checked={follow} onClick={() => save({ follow: !follow })}><i />Pause with the focus timer</button><button type="button" className="switch" role="switch" aria-checked={chime} onClick={() => { if (!chime) { e().volume(level); e().chime(); } save({ chime: !chime }); }}><i />Chime when part of the garden wakes</button></section>
+      <section><button type="button" className="switch" role="switch" aria-checked={follow} onClick={() => save({ follow: !follow })}><i />Pause with the focus timer</button><button type="button" className="switch" role="switch" aria-checked={chime} onClick={() => { if (!chime) { e().volume(level); e().chime(); } save({ chime: !chime }); }}><i />Chime for breaks and when the garden wakes</button></section>
     </div></Dialog>
   </>;
 }

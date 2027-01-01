@@ -45,6 +45,15 @@ test('planned and actual time line up by activity and by category', () => {
   assert.deepEqual(M.compare(x.plans, x.logs, [at, '2027-05-11']).map(r => [r.name, r.planned, r.actual]), [['Study', 120, 40], ['Health', 0, 20]]);
   for (const d of span('2027-05-01', 25)) (x.logs['2027-05'].time[d] ||= {}).z = { task: 'b', name: 'Read', cat: 'Study', start: 540, min: 90, at: 1 }; assert.ok(found(x).includes('Study usually takes longer than you plan.'));
 });
+test('every sprint length counts its work and not its breaks', () => {
+  const m = 6e4, at = (mode, n) => M.minutes({ base: n * m, run: 0, mode }, 0);
+  for (const [w, r] of M.SPRINTS) { const k = `${w}/${r}`; assert.equal(at(k, w), w); assert.equal(at(k, w + r), w); assert.equal(at(k, w + r + 7), w + 7); assert.equal(at(k, 2 * (w + r)), 2 * w); const s = M.sprint(k); assert.deepEqual([M.cycle(0, s).rest, M.cycle(w * m, s).rest, M.cycle((w + r) * m, s).round], [false, true, 2]); }
+  assert.deepEqual(M.SPRINTS.map(s => s.join('/')), ['15/5', '25/5', '45/5', '60/10', '90/15']); assert.equal(M.sprint('up'), null); assert.equal(M.sprint('7/3'), null); assert.equal(M.sprint(undefined), null);
+});
+test('changing the timer length never adds or loses minutes', () => {
+  const m = 6e4; let c = { base: 0, run: 1, mode: 'up' }, now = 1 + 40 * m; c = M.setMode(c, '25/5', now); assert.equal(M.minutes(c, now), 40); now += 28 * m; assert.equal(M.minutes(c, now), 65);
+  c = M.setMode(c, '90/15', now); assert.equal(M.minutes(c, now), 65); now += 10 * m; assert.equal(M.minutes(c, now), 75); assert.equal(M.setMode(c, '90/15', now), c); assert.equal(M.setMode({ base: 5 * m, run: 0, mode: 'up' }, 'pomo', now).run, 0);
+});
 test('the timer leaves out rests, pauses and forgotten tabs', () => {
   const m = 6e4; assert.equal(M.minutes({ base: 0, run: 1, mode: 'pomo' }, 1 + 28 * m), 25); assert.equal(M.minutes({ base: 0, run: 1, mode: 'pomo' }, 1 + 40 * m), 35);
   assert.equal(M.minutes({ base: 50 * m, run: 0, off: 30 * m }, 9e9), 20);

@@ -5,7 +5,7 @@ import Account from './Account.jsx';
 import { Login, NewPassword, Shell } from './Login.jsx';
 import { supabase, recordStore, link, session as login } from './store/supabase.js';
 
-const Mine = ({ user }) => { const store = useMemo(() => recordStore(user.id), [user.id]); return <App store={store} account={<Account user={user} />} />; };
+const Mine = ({ user }) => { const store = useMemo(() => recordStore(user.id), [user.id]); return <App store={store} who={user.id} account={<Account user={user} />} />; };
 
 export default function Root() {
   const [user, setUser] = useState(undefined), [resetting, setResetting] = useState(false), [checking, setChecking] = useState(link.reset && link.used), [note, setNote] = useState('');
