@@ -9,6 +9,7 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 | Goals | **Daily tasks** with a category and difficulty, **Big goals** broken into milestones and steps, **Plan the week** with your backlog, and **Challenges** for the month, which count by themselves |
 | Journal | A page a day, a weekly review and a monthly summary |
 | Garden | A pixel art garden that wakes up as you focus, with an album of earlier months |
+| Memories | **On this day** looks back a month, three months, six months and every year. **Letters** to yourself stay sealed until the day you choose. **Photos** and a **Vision board** keep private pictures |
 | Music | Garden sounds made in the browser (stream, rain, wind, crickets, koto notes) and your own YouTube links. Open it from Garden or Focus |
 | Statistics | Your consistency score, patterns in your own records, planned against actual time, and completion by day, week, month, category, difficulty and weekday |
 | Achievements | Badges at 3, 7, 14, 30, 60 and 100 days, and **Milestones** such as 100 hours of Study, with a note once you reach them |
@@ -42,13 +43,15 @@ Built with React, Vite, [Astryx](https://www.npmjs.com/package/@astryxdesign/cor
 
 - **Login:** email and password through Supabase Auth, with email confirmation and password reset. This site never stores passwords.
 - **Access:** row level security in the database gives each person their own records and nobody else's. Signed-out visitors get nothing. See [the migration](supabase/migrations/20261231000000_records.sql).
+- **Photos:** kept in a private Supabase bucket, in a folder only their owner can open. They never have a public link. Before upload, each one is made smaller, which also removes its location details. The limit is 300 photos each, and deleting the account deletes them.
+- **Letters:** the site hides a letter until its day. It is saved like the rest of your journal, so this is a promise to yourself and not encryption.
 - **Sensitive actions:** changing the password or deleting the account asks for the current password. Deletion is also checked by the database.
 
 ## Set it up
 
 You need Node.js 22 or later and a free [Supabase](https://supabase.com) project.
 
-1. In Supabase, open **SQL Editor**, run both files in [supabase/migrations](supabase/migrations), oldest first. If your site is already set up, run only [the journal and settings update](supabase/migrations/20270101000000_journal_settings.sql). It keeps your existing data.
+1. In Supabase, open **SQL Editor**, run every file in [supabase/migrations](supabase/migrations), oldest first. If your site is already set up, run only the newer files you haven't run yet: [journal and settings](supabase/migrations/20270101000000_journal_settings.sql), then [photos](supabase/migrations/20270102000000_photos.sql). They keep your existing data and are safe to run twice.
 2. Under **Authentication**, in the email sign-in settings, keep **Confirm email** on and set the minimum password length to 10. Turn on **Secure password change**.
 3. Under **Authentication > URL Configuration**, set the Site URL to your site's address. Add these redirect URLs:
    - `http://localhost:5173/**`

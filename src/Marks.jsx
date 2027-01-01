@@ -11,7 +11,7 @@ import { fmt, plural } from './format.js';
 const FULL = { day: 'numeric', month: 'long', year: 'numeric' }, newId = k => k + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const IDEAS = { month: [['tasks', 20, 'Fitness'], ['hours', 10, 'Study'], ['pages', 15], ['days', 20]], all: [['hours', 100, 'Study'], ['tasks', 100], ['pages', 30], ['hours', 50, 'Creative']] };
 
-function Remove({ name, onRemove }) {
+export function Remove({ name, onRemove }) {
   const [armed, setArmed] = useState(false); useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t); }, [armed]);
   return <button type="button" className="text-link" aria-label={`${armed ? 'Confirm removing' : 'Remove'} ${name}`} onClick={() => armed ? onRemove() : setArmed(true)}>{armed ? 'Confirm' : 'Remove'}</button>;
 }

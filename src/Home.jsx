@@ -12,6 +12,7 @@ import { coming, eventsOn } from './events.js';
 import { PlanDialog, PlanList } from './Planner.jsx';
 import { QuickAdd } from './Someday.jsx';
 import { ChallengeCard } from './Marks.jsx';
+import { MemoryCards } from './Memories.jsx';
 import { GardenCard } from './Garden.jsx';
 import { backlog } from './someday.js';
 import { isSmall, smallDays } from './time.js';
@@ -29,7 +30,7 @@ function DateTitle({ today, name }) {
   return <h1 tabIndex={-1} style={{ '--n': Math.max(...lines.map((l, k) => l.length * (k ? 1 : .5))) }} aria-label={`${hi} ${lines.join(' ')}`}><span aria-hidden="true"><span className="hello">{hi}</span>{lines.map((l, k) => <span className={k ? 'line big' : 'line'} key={l}>{[...l].map(c => <i key={i} style={{ '--i': i++ }}>{c === ' ' ? '\u00a0' : c}</i>)}</span>)}</span></h1>;
 }
 
-export default function Home({ data, stats, today, saving, failed, setStatus }) {
+export default function Home({ data, stats, today, saving, failed, setStatus, photoStore }) {
   const { plans, logs, journal, settings, ready, merge } = data, look = useLook(); useParallax();
   const list = Days.tasksOn(plans, today), rec = t => Days.rec(logs, today, t.id), done = list.filter(t => rec(t).done).length, all = list.length > 0 && done === list.length;
   const m = today.slice(0, 7), used = stats.skips[m] || 0, month = rate(stats.days, monthDays(m)), next = badges(stats.days).find(b => !b.on && b.n > stats.streak);
@@ -66,6 +67,7 @@ export default function Home({ data, stats, today, saving, failed, setStatus }) 
           {ready && <ChallengeCard data={data} stats={stats} today={today} />}
           <Card title="Coming up" side={<a className="text-link" href={`#/calendar/${today}/month`}>Month schedule</a>}>{soon.length ? <PlanList items={soon} data={data} today={today} showDate /> : <p className="soft">Nothing scheduled yet.</p>}<div><Button label="Schedule something" isDisabled={!ready} onClick={() => setAsk({ date: Days.add(today, 1) })} /></div></Card>
         </div>
+        {ready && <MemoryCards data={data} stats={stats} today={today} store={photoStore} />}
         {ready && <GardenCard logs={logs} today={today} calm={settings.calm === true} streak={stats.streak} />}
         <PlanDialog ask={ask} data={data} today={today} onClose={() => setAsk(null)} />
         <section className="streak c12" aria-label="Streak">

@@ -4,7 +4,7 @@ import http from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
 import { database } from './database.mjs';
 const { db, as } = await database(), port = +process.argv[2] || 54321;
-const users = new Map(), sessions = new Map(), codes = new Map(); let mail = null, failing = false;
+const files = new Map(), users = new Map(), sessions = new Map(), codes = new Map(); let mail = null, failing = false;
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), now = () => Math.floor(Date.now() / 1000);
 const pub = u => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, email_confirmed_at: u.confirmed, identities: [], app_metadata: {}, user_metadata: {}, created_at: '2027-01-01T00:00:00Z' });
 const issue = (u, method, sid = randomUUID(), at = now()) => {
@@ -39,6 +39,17 @@ async function route(req, url, body) {
   if (p.startsWith('/auth/v1/') && !s) err(403, 'session_not_found');
   if (p === '/auth/v1/user') { if (req.method === 'PUT') { if (body.password === s.u.password) err(422, 'same_password'); s.u.password = body.password; } return pub(s.u); }
   if (p === '/auth/v1/logout') { const scope = url.searchParams.get('scope'); for (const [t, x] of sessions) if (x.u === s.u && (scope === 'global' || (scope === 'others') !== (t === token))) sessions.delete(t); return null; }
+  if (p.startsWith('/storage/v1/object')) {
+    const who = s?.claims, rest = decodeURIComponent(p.slice(19)); if (failing && req.method !== 'GET') err(503, 'unavailable');
+    try {
+      if (rest === 'list/photos') return (await as(who, `select name from storage.objects where bucket_id = 'photos' and name like $1 limit $2`, [body.prefix + '/%', body.limit])).map(r => ({ name: r.name.slice(body.prefix.length + 1) }));
+      if (rest === 'photos' && req.method === 'DELETE') { const gone = await as(who, 'delete from storage.objects where name = any($1) returning name', [body.prefixes]); gone.forEach(r => files.delete(r.name)); return gone; }
+      const name = rest.slice(7);
+      if (req.method === 'POST') { const f = [...(await new Response(body, { headers: { 'content-type': req.headers['content-type'] } }).formData()).values()].find(v => typeof v !== 'string'); await as(who, `insert into storage.objects (bucket_id, name) values ('photos', $1)`, [name]); files.set(name, { type: f.type, bytes: Buffer.from(await f.arrayBuffer()) }); return { Key: rest, Id: '1' }; }
+      if ((await as(who, 'select 1 from storage.objects where name = $1', [name])).length) return files.get(name); err(400, 'not_found', 'Object not found');
+    } catch (e) { if (e.status) throw e; err(403, e.code || 'error', e.message); }
+  }
+  if (p === '/test/files') return [...files].map(([k, v]) => [k, v.type, v.bytes.length]);
   if (p.startsWith('/rest/v1/')) {
     if (token.split('.').length === 3 && !s) err(401, 'PGRST303', 'JWT expired');
     const who = s?.claims;
@@ -55,7 +66,7 @@ http.createServer(async (req, res) => {
   const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization', 'access-control-allow-methods': '*', 'content-type': 'application/json' };
   h['access-control-allow-headers'] = req.headers['access-control-request-headers'] || '*';
   if (req.method === 'OPTIONS') return res.writeHead(204, h).end();
-  let raw = ''; for await (const c of req) raw += c;
-  try { const out = await route(req, new URL(req.url, 'http://x'), raw ? JSON.parse(raw) : {}); res.writeHead(out === null ? 204 : 200, h).end(out === null ? '' : JSON.stringify(out)); }
+  const parts = []; for await (const c of req) parts.push(c); const buf = Buffer.concat(parts), form = /multipart/.test(req.headers['content-type'] || ''), raw = form ? '' : String(buf);
+  try { const out = await route(req, new URL(req.url, 'http://x'), form ? buf : raw ? JSON.parse(raw) : {}); if (out?.bytes) return res.writeHead(200, { ...h, 'content-type': out.type }).end(out.bytes); res.writeHead(out === null ? 204 : 200, h).end(out === null ? '' : JSON.stringify(out)); }
   catch (e) { res.writeHead(e.status || 500, h).end(JSON.stringify(e.body || { message: String(e) })); }
 }).listen(port, '127.0.0.1', () => console.log('fake supabase on', port));

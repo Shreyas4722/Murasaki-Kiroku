@@ -13,7 +13,11 @@ export async function database() {
     grant usage on schema auth, public to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;
     alter default privileges in schema public grant execute on functions to anon, authenticated;
-    create publication supabase_realtime;`);
+    create publication supabase_realtime;
+    create schema storage; grant usage on schema storage to anon, authenticated;
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets, name text, unique (bucket_id, name));
+    alter table storage.objects enable row level security; grant all on storage.objects, storage.buckets to anon, authenticated; alter table storage.buckets enable row level security;`);
   for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), 'utf8'));
   // Runs one query the way the API does: as the visitor's role, with their verified token.
   const as = (claims, sql, params) => db.transaction(async tx => {

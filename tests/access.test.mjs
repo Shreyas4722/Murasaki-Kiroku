@@ -56,6 +56,23 @@ test('the journal and settings follow the same access rules', async () => {
   await denied(as(null, `select * from public.records where id = 'settings'`));
   await assert.rejects(save(a, 'settings-2', {}), /check constraint/);
 });
+test('photos can only be added, seen and deleted by their owner', async () => {
+  const add = (who, name, bucket = 'photos') => as(who, 'insert into storage.objects (bucket_id, name) values ($1, $2)', [bucket, name]), see = who => as(who, 'select name from storage.objects');
+  await add(a, `${a.sub}/pabc12345`); await add(a, `${a.sub}/pabc12345-s`); await add(b, `${b.sub}/pzzz99999`);
+  assert.equal((await see(a)).length, 2); assert.deepEqual(await see(b), [{ name: `${b.sub}/pzzz99999` }]); assert.equal((await see(null)).length, 0);
+  for (const bad of [`${b.sub}/pabc99999`, 'pabc12345', `${a.sub}/../${b.sub}/pabc12345`, `${a.sub}/sub/pabc12345`, `${a.sub}/page.html`, `${a.sub}x/pabc12345`, `${a.sub}/pabc12345\n`]) await denied(add(a, bad));
+  await denied(add(null, `${a.sub}/pabc77777`)); await denied(add(null, '/pabc77777'));
+  assert.equal((await as(b, `delete from storage.objects where name like $1 returning id`, [a.sub + '/%'])).length, 0);
+  assert.equal((await as(a, `update storage.objects set name = $1 returning id`, [`${a.sub}/pnew12345`])).length, 0);
+  assert.deepEqual((await db.query(`select public from storage.buckets`)).rows, [{ public: false }]); await assert.rejects(as(a, `update storage.buckets set public = true returning id`).then(r => { if (!r.length) throw Error('nothing changed'); }), /nothing changed|denied/);
+  await db.query(`insert into storage.objects (bucket_id, name) select 'photos', $1 || '/pfill' || lpad(i::text, 6, '0') from generate_series(1, 598) i`, [a.sub]);
+  await denied(add(a, `${a.sub}/pover12345`)); await add(b, `${b.sub}/pstill1234`);
+  assert.equal((await as(a, `delete from storage.objects returning id`)).length, 600); assert.equal((await see(b)).length, 2);
+});
+test('the photo update can be run twice', async () => {
+  const { readFileSync } = await import('node:fs'); await db.exec(readFileSync(new URL('../supabase/migrations/20270102000000_photos.sql', import.meta.url), 'utf8'));
+  assert.equal((await db.query(`select * from pg_policies where tablename = 'objects'`)).rows.length, 3);
+});
 test('deleting an account needs a fresh password and removes only that person', async () => {
   const del = amr => as({ ...a, amr }, 'select public.delete_account()');
   await assert.rejects(del(undefined), /password again/);

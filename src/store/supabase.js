@@ -19,6 +19,26 @@ async function ended(error) {
   session.ended = true; await supabase.auth.signOut({ scope: 'local' }); return true;
 }
 
+/* Photo files, in a private folder named after the account. Fetched with the login, so they never have a public address. */
+const files = () => supabase.storage.from('photos');
+const ok = async ({ data, error }) => { if (!error) return data; await ended(error); throw error; };
+const photoStore = userId => ({
+  async add(id, big, small) {
+    const put = (name, blob) => files().upload(`${userId}/${name}`, blob, { contentType: blob.type }).then(ok);
+    try { await put(id, big); await put(id + '-s', small); } catch (e) { files().remove([`${userId}/${id}`]).catch(() => {}); throw e; }
+  },
+  get: (id, small) => files().download(`${userId}/${id}${small ? '-s' : ''}`).then(ok),
+  remove: id => files().remove([`${userId}/${id}`, `${userId}/${id}-s`]).then(ok),
+});
+// Before an account is deleted, its photos go too. Without the photo update there is nothing to remove.
+export async function removePhotos(userId) {
+  for (let i = 0; i < 20; i++) {
+    const { data, error } = await files().list(userId, { limit: 100 }); if (error) { if (/bucket not found/i.test(error.message)) return; throw error; }
+    if (!data.length) return; await files().remove(data.map(f => `${userId}/${f.name}`)).then(ok);
+  }
+  throw Error('Some photos couldn’t be deleted');
+}
+
 export function recordStore(userId) {
   let rows = new Map(), writes = 0, onRows = () => {}, onProblem = () => {}, loaded = false;
   const show = () => onRows([...rows.values()]);
@@ -30,6 +50,7 @@ export function recordStore(userId) {
     rows = new Map(data.map(r => [r.id, r])); loaded = true; show();
   }
   return {
+    photos: photoStore(userId),
     open(a, b) {
       onRows = a; onProblem = b; load();
       const again = () => { if (!document.hidden) load(); }, retry = setInterval(() => { if (!loaded) load(); }, 8000);

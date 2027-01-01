@@ -1,6 +1,6 @@
 /* The frame around every page: navigation, saving, celebrations and the clock. */
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { BookOpenIcon, CalendarDaysIcon, ChartBarIcon, ClockIcon, Cog6ToothIcon, EllipsisHorizontalIcon, FlagIcon, HomeIcon, SparklesIcon, TrophyIcon } from '@heroicons/react/24/outline';
+import { BookOpenIcon, CalendarDaysIcon, ChartBarIcon, ClockIcon, Cog6ToothIcon, EllipsisHorizontalIcon, EnvelopeOpenIcon, FlagIcon, HomeIcon, SparklesIcon, TrophyIcon } from '@heroicons/react/24/outline';
 import { FireIcon } from '@heroicons/react/24/solid';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog } from '@astryxdesign/core/Dialog';
@@ -16,6 +16,7 @@ import Journal from './Journal.jsx';
 import Achievements, { Crest } from './Achievements.jsx';
 import Garden from './Garden.jsx';
 import { useReached } from './Marks.jsx';
+import Memories from './Memories.jsx';
 import Music from './Music.jsx';
 import Focus from './Focus.jsx';
 import Settings from './Settings.jsx';
@@ -25,8 +26,8 @@ import { plural } from './format.js';
 import { PRAISE, PUSH, pick } from './words.js';
 const Statistics = lazy(() => import('./Statistics.jsx'));
 
-const NAV = [['', 'Home', HomeIcon], ['calendar', 'Calendar', CalendarDaysIcon], ['goals', 'Goals', FlagIcon], ['journal', 'Journal', BookOpenIcon], ['focus', 'Focus', ClockIcon], ['garden', 'Garden', SparklesIcon], ['statistics', 'Statistics', ChartBarIcon], ['achievements', 'Achievements', TrophyIcon], ['settings', 'Settings', Cog6ToothIcon]];
-const PAGES = { '': Home, calendar: Calendar, goals: Goals, journal: Journal, garden: Garden, statistics: Statistics, achievements: Achievements, settings: Settings, more: More };
+const NAV = [['', 'Home', HomeIcon], ['calendar', 'Calendar', CalendarDaysIcon], ['goals', 'Goals', FlagIcon], ['journal', 'Journal', BookOpenIcon], ['focus', 'Focus', ClockIcon], ['garden', 'Garden', SparklesIcon], ['memories', 'Memories', EnvelopeOpenIcon], ['statistics', 'Statistics', ChartBarIcon], ['achievements', 'Achievements', TrophyIcon], ['settings', 'Settings', Cog6ToothIcon]];
+const PAGES = { '': Home, calendar: Calendar, goals: Goals, journal: Journal, garden: Garden, memories: Memories, statistics: Statistics, achievements: Achievements, settings: Settings, more: More };
 const where = () => { const [page = '', arg = '', sub = ''] = location.hash.replace(/^#\/?/, '').split('/'); return { page: page === 'focus' || PAGES[page] ? page : '', arg, sub }; };
 const Item = ({ to, label, Icon, on }) => <a href={'#/' + to} aria-current={on ? 'page' : undefined}><Icon aria-hidden="true" /><span>{label}</span></a>;
 function More() { return <Page title="More" kanji="他"><nav className="more c12" aria-label="More pages">{NAV.slice(4).map(([to, l, I]) => <Item key={to} to={to} label={l} Icon={I} />)}</nav></Page>; }
@@ -76,17 +77,17 @@ export default function App({ store, account, who }) {
     return true;
   }
 
-  const props = { data, stats, today, arg: at.arg, sub: at.sub, saving, failed, setStatus, account, who }, View = PAGES[at.page];
+  const props = { data, stats, today, arg: at.arg, sub: at.sub, saving, failed, setStatus, account, who, photoStore: store.photos }, View = PAGES[at.page];
   const banner = problem && <div className="banner" role="alert"><p>{problem}</p><Button label="Try again" onClick={retry} /></div>;
   return (
     <>
       {at.page === 'focus' ? <>{banner}<Focus {...props} /></> : <div className="app">
         <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); document.querySelector('main h1')?.focus(); }}>Skip to content</a>
         <aside><a className="brand" href="#/"><Blossom /><span>Murasaki Kiroku</span></a>
-          <nav aria-label="Main">{NAV.slice(0, 8).map(([to, l, I]) => <Item key={to} to={to} label={l} Icon={I} on={at.page === to} />)}</nav>
+          <nav aria-label="Main">{NAV.slice(0, 9).map(([to, l, I]) => <Item key={to} to={to} label={l} Icon={I} on={at.page === to} />)}</nav>
           <div className="side-foot"><p className="flame"><FireIcon aria-hidden="true" data-on={(stats.streak > 0 && !stats.frozen) || undefined} />{plural(stats.streak, 'day')}{stats.frozen ? ', frozen' : ''}</p><Item to="settings" label={settings.name || 'Settings'} Icon={Cog6ToothIcon} on={at.page === 'settings'} /></div></aside>
         <main id="main">{banner}<div className="view" key={at.page}><Suspense fallback={<div className="page"><Loading /></div>}><View {...props} /></Suspense></div></main>
-        <nav className="dock" aria-label="Main">{NAV.slice(0, 4).map(([to, l, I]) => <Item key={to} to={to} label={l} Icon={I} on={at.page === to} />)}<Item to="more" label="More" Icon={EllipsisHorizontalIcon} on={['more', 'garden', 'statistics', 'achievements', 'settings'].includes(at.page)} /></nav>
+        <nav className="dock" aria-label="Main">{NAV.slice(0, 4).map(([to, l, I]) => <Item key={to} to={to} label={l} Icon={I} on={at.page === to} />)}<Item to="more" label="More" Icon={EllipsisHorizontalIcon} on={['more', 'garden', 'memories', 'statistics', 'achievements', 'settings'].includes(at.page)} /></nav>
       </div>}
       <Music data={data} page={at.page} />
       <Dialog isOpen={!!party} onOpenChange={o => !o && setParty(null)} width={560} padding={0}>

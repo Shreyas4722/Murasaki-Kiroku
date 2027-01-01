@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { PhotoIcon } from '@heroicons/react/24/outline';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog } from '@astryxdesign/core/Dialog';
+import { WHY } from './pictures.js';
 import Scene from './Scene.jsx';
 import { MOST, addWall, choose, chosen, dropWall, walls } from './walls.js';
 
-const WHY = { size: 'is too big. Use one under 40 MB', kind: 'isn’t a picture this browser can open. Try a JPG, PNG or WebP' };
 export function useBackdrop(who) {
   const [list, setList] = useState([]), [pick, setPick] = useState(() => chosen(who)), urls = useRef(new Map());
   const show = w => { if (!urls.current.has(w.id)) urls.current.set(w.id, URL.createObjectURL(w.blob)); return { id: w.id, name: w.name, url: urls.current.get(w.id) }; };
