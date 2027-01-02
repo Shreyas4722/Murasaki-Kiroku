@@ -36,7 +36,7 @@ const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 // logs need only hold this month; plans need the months whose repeating plans still run. Each message has a key, so it is sent once.
 export function messages({ plans, logs, settings }, d = Days.today(), now = nowMin()) {
-  const w = wants(settings), out = [], all = Days.tasksOn(plans, d), left = open(plans, logs, d);
+  const w = wants(settings), out = [], all = Days.tasksOn(plans, d), { covered, complete } = Days.score(plans, logs, d), left = complete ? [] : open(plans, logs, d);
   const fresh = d.endsWith('-01') && !all.length;
   const off = Days.rests(plans)[d], ev = planned(plans, d);
   if (!off && at(w.morning, now)) {
@@ -46,7 +46,7 @@ export function messages({ plans, logs, settings }, d = Days.today(), now = nowM
   if ((off || !left.length) && !fresh && ev.length && at(w.morning, now)) out.push({ key: `${d} morning`, title: `${count(ev.length, 'plan')} today`, body: `${listed(ev.map(e => withTime(e, isTimed(e) && e)))}.`, to: `#/calendar/${d}/day` });
   if (!off && at(w.evening, now)) {
     if (fresh) out.push({ key: `${d} evening`, title: 'No tasks set this month', body: 'Set them tonight to start recording.', to: '#/goals' });
-    else if (left.length) out.push({ key: `${d} evening`, title: `${left.length} ${left.length === 1 ? 'task' : 'tasks'} left today`, body: `${listed(left.map(t => withTime(t)))}.`, to: '#/', streak: true });
+    else if (left.length) out.push({ key: `${d} evening`, title: `${count(left.length - covered, 'task')} left today`, body: `${covered ? 'Still open: ' : ''}${listed(left.map(t => withTime(t)))}.${covered ? ` Plans cover ${covered} of them.` : ''}`, to: '#/', streak: true });
   }
   const [wd, wt] = w.week.split(' ');
   if (w.week && +wd === Days.weekday(d) && at(wt, now)) { // on a Sunday it covers the week that starts tomorrow

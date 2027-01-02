@@ -1,4 +1,4 @@
-/* Plans beside the daily tasks: one-off, weekly or monthly, on any date. They never count towards the streak.
+/* Plans beside the daily tasks: one-off, weekly or monthly, on any date. Finished ones can help the streak (see score in days.js); missed ones never hurt it.
    Each is saved once, under events in the plan of the month it was made for, and read from there for every later date. */
 import Days from './days.js';
 
@@ -13,12 +13,32 @@ export function occurs(e, d) {
   if (e.repeat === 'week') return (e.days || []).includes(Days.weekday(d));
   return e.repeat === 'month' ? d === inMonth(month(d), day(e.from)) : d === e.from;
 }
-const view = (e, id, m, d) => ({ ...e, ...(e.only?.[d] || {}), id, m, date: d, event: true, doneAt: e.done?.[d] || null });
+const view = (e, id, m, d) => ({ ...e, ...(e.only?.[d] || {}), id, m, date: d, event: true, doneAt: e.done?.[d] || null, startedAt: e.began?.[d] || null, as: e.as?.[d] });
 const all = plans => Object.entries(plans).flatMap(([m, p]) => Object.entries(p?.events || {}).map(([id, e]) => [m, id, e]));
 const timed = e => typeof e.start === 'number';
-export const eventsOn = (plans, d) => all(plans).filter(([, , e]) => occurs(e, d)).map(([m, id, e]) => view(e, id, m, d))
+const everyOn = (plans, d) => all(plans).filter(([, , e]) => occurs(e, d)).map(([m, id, e]) => view(e, id, m, d))
   .sort((a, b) => timed(b) - timed(a) || a.start - b.start || a.at - b.at);
-export const eventOn = (plans, d, id) => eventsOn(plans, d).find(e => e.id === id);
+// The time a daily task was given itself, if any.
+export function ownTime(plans, d, id) {
+  const p = plans[month(d)], one = p?.blocks?.[d]?.[id];
+  if (one) return one.off ? null : { ...one, repeat: null };
+  const from = Object.keys(p?.slots?.[id] || {}).filter(k => k <= d && p.slots[id][k]).sort().at(-1), s = from && p.slots[id][from];
+  return !s || s.off || (s.days === 'week' && Days.weekday(d) > 4) ? null : { ...s, repeat: s.days };
+}
+/* A timed plan can join a daily task, so the two are one thing to do: the task is ticked and the plan gives it its time.
+   as[date] holds the task it was put on, or false to keep it apart. Without a choice, a plan with the task's name joins it. */
+const plain = s => s.trim().toLowerCase();
+export function joined(plans, d, list = everyOn(plans, d)) {
+  const out = new Map(), open = list.filter(e => timed(e) && !e.doneAt); if (!open.length) return out;
+  const tasks = Days.tasksOn(plans, d);
+  for (const e of open) if (e.as && !out.has(e.as) && tasks.some(t => t.id === e.as)) out.set(e.as, e);
+  for (const e of open) { if (e.as !== undefined && e.as !== null || e.src) continue; const t = tasks.find(x => plain(x.name) === plain(e.name) && !out.has(x.id) && !ownTime(plans, d, x.id)); if (t) out.set(t.id, e); }
+  return out;
+}
+export const joinEvent = (e, task) => [e.m, { events: { [e.id]: { as: { [e.date]: task } } } }];
+// Plans that stand on their own that day.
+export function eventsOn(plans, d) { const list = everyOn(plans, d), gone = new Set([...joined(plans, d, list).values()].map(e => e.id)); return gone.size ? list.filter(e => !gone.has(e.id)) : list; }
+export const eventOn = (plans, d, id) => everyOn(plans, d).find(e => e.id === id);
 export const isTimed = timed;
 // Plans made from a backlog item or a goal's step, by that item's id. The newest wins.
 export function linked(plans) {
@@ -49,4 +69,6 @@ export function saveEvent(old, f, onwards, id, at) {
 }
 const endAt = old => old.date <= old.from ? { gone: true } : { to: old.date };
 export const dropEvent = (old, onwards) => [old.m, { events: { [old.id]: !old.repeat ? { gone: true } : onwards ? endAt(old) : { only: { [old.date]: { off: true } } } } }];
+// started and done are times, or null to clear them.
+export const markEvent = (e, { started, done }) => [e.m, { events: { [e.id]: { ...(started !== undefined && { began: { [e.date]: started } }), ...(done !== undefined && { done: { [e.date]: done } }) } } }];
 export const tickEvent = (e, now) => [e.m, { events: { [e.id]: { done: { [e.date]: e.doneAt ? null : now } } } }];

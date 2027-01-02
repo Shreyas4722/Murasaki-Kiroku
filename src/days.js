@@ -1,6 +1,8 @@
 /* The rules: IST days, task statuses, skips and streaks. No page code here. */
+import { eventsOn } from './events.js';
+
 const Days = (() => {
-  const IST = 5.5 * 3600e3, DAY = 864e5, LATE = 2 * 3600e3, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14, EXAMS = 30, MEND_MIN = 25, MEND_FROM = 3;
+  const IST = 5.5 * 3600e3, DAY = 864e5, LATE = 2 * 3600e3, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14, EXAMS = 30, MEND_MIN = 25, MEND_FROM = 3, COVER_FROM = '2027-01-02'; // plans help the streak from this date on, so earlier days stay as they were
   // The date in India at a moment, whatever timezone the device is in.
   const india = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
   const key = ms => { const p = Object.fromEntries(india.formatToParts(ms).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; };
@@ -12,9 +14,11 @@ const Days = (() => {
   const prevMonth = m => add(m + '-01', -1).slice(0, 7);
   const untilReset = () => utc(add(today(), 1)) - IST - Date.now();
 
-  // Tasks that apply on a date. A task holds {name, from, to, at}; "to" is the first day it no longer applies.
+  /* Tasks that apply on a date. A task holds {name, from, to, at}; "to" is the first day it no longer applies.
+     on[date] holds the weekdays it repeats on from that date, or 'all', so changing it leaves earlier days alone. */
+  const repeats = (t, d) => { const k = Object.keys(t.on || {}).filter(x => x <= d && t.on[x]).sort().at(-1), v = k && t.on[k]; return Array.isArray(v) ? v : null; };
   const tasksOn = (plans, d) => Object.entries(plans[d.slice(0, 7)]?.tasks || {})
-    .filter(([, t]) => !t.gone && t.from <= d && (!t.to || d < t.to))
+    .filter(([, t]) => !t.gone && t.from <= d && (!t.to || d < t.to) && (repeats(t, d)?.includes(weekday(d)) ?? true))
     .map(([id, t]) => ({ id, ...t })).sort((a, b) => a.at - b.at);
   const rec = (logs, d, id) => logs[d.slice(0, 7)]?.days?.[d]?.[id] || {};
 
@@ -41,6 +45,15 @@ const Days = (() => {
     return 'Pending';
   }
 
+  /* One day's tasks. Each plan finished on its own day covers one daily task that wasn't done, for up to half of them.
+     done stays the number really done; a plan that is missed changes nothing. */
+  const most = total => Math.floor(total / 2);
+  function score(plans, logs, d) {
+    const list = tasksOn(plans, d), total = list.length, done = list.filter(t => rec(logs, d, t.id).done).length, need = total - done;
+    const extra = need && d >= COVER_FROM ? eventsOn(plans, d).filter(e => e.doneAt && key(e.doneAt) === d).length : 0, covered = Math.min(need, extra, most(total));
+    return { total, done, covered, complete: total > 0 && done + covered === total };
+  }
+
   /* Streak repair. When a missed day ends a streak of 3 or more, the next day with tasks can bring it back:
      all of that day's tasks, and 25 minutes on the focus timer. Once a month, counted by the day of the repair.
      Nothing extra is saved; it is worked out from the record every time. */
@@ -50,11 +63,11 @@ const Days = (() => {
     for (const p of Object.values(plans)) for (const t of Object.values(p.tasks || {}))
       if (!t.gone && (!first || t.from < first)) first = t.from;
     for (let d = first; d && d <= now; d = add(d, 1)) {
-      const list = tasksOn(plans, d), total = list.length;
+      const { total, done, covered, complete } = score(plans, logs, d);
       if (!total) continue; // no tasks set: the day neither adds to nor breaks the streak
-      const done = list.filter(t => rec(logs, d, t.id).done).length, m = d.slice(0, 7);
+      const m = d.slice(0, 7);
       let state, mended; const can = lost && !mends[m] ? lost : null;
-      if (done === total) {
+      if (complete) {
         state = 'complete'; streak++; frozen = false;
         if (can && focusOn(logs, d) >= MEND_MIN) { streak += can.streak; mended = can; mends[m] = d; days[can.d].repaired = d; }
       }
@@ -65,7 +78,7 @@ const Days = (() => {
       if (d === now && can && !mended) repair = { ...can, focus: focusOn(logs, d), need: MEND_MIN };
       if (state === 'complete' || state === 'skip') lost = null; // the chance is that one day
       best = Math.max(best, streak);
-      days[d] = { state, done, total, streak, ...(mended && { mended }), ...(state === 'rest' && { rest: rest[d] }) };
+      days[d] = { state, done, total, streak, ...(covered && { covered }), ...(mended && { mended }), ...(state === 'rest' && { rest: rest[d] }) };
     }
     return { days, skips, streak, best, frozen, first, rest, resting: days[now]?.state === 'rest', repair, mended: days[now]?.mended || null };
   }
@@ -80,6 +93,6 @@ const Days = (() => {
     if (range === 'month') { let m = now.slice(0, 7); for (let i = 0; i < 12; i++) { out.unshift({ from: m + '-01', ...sum(Object.keys(days).filter(d => d.startsWith(m))) }); m = prevMonth(m); } }
     return out;
   }
-  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS, EXAMS, isExam, off, MEND_MIN };
+  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, repeats, score, most, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS, EXAMS, isExam, off, MEND_MIN };
 })();
 export default Days;

@@ -5,7 +5,7 @@ import { Dialog } from '@astryxdesign/core/Dialog';
 import { useToast } from '@astryxdesign/core/Toast';
 import Days from './days.js';
 import { Cat } from './parts.jsx';
-import { saveEvent } from './events.js';
+import { dropEvent, saveEvent } from './events.js';
 import { catOf } from './stats.js';
 import { failure } from './useGoals.js';
 import { DAWN, END, LENGTHS, STEP, blockOf, clashes, clearBlock, dayBlocks, dur, findSlot, gaps, hm, lanes, mins, isDone, nowMin, setBlock, startFor, usual } from './blocks.js';
@@ -45,13 +45,14 @@ function Form({ ask, data, today, onClose, onNew }) {
   const put = x => { setNote(''); setF(o => ({ ...o, ...x })); };
   const moveStart = v => put(v && ok ? { start: v, end: hm(Math.min(END, mins(v) + long)) } : { start: v });
   const length = n => { if (!f.start) return; const s = Math.min(start, END - n); put({ start: hm(s), end: hm(s + n) }); };
-  const change = async x => {
+  const change = async (x, m = f.d.slice(0, 7)) => {
     if (lock.current) return; lock.current = true; setBusy(true); setNote('');
-    try { await merge('plan-' + f.d.slice(0, 7), x); onClose(f.d); } catch (e) { setNote(failure(e)); setBusy(false); } finally { lock.current = false; }
+    try { await merge('plan-' + m, x); onClose(f.d); } catch (e) { setNote(failure(e)); setBusy(false); } finally { lock.current = false; }
   };
   const submit = e => {
     e.preventDefault(); if (!ok || !task) return setNote('Choose an end time that is after the start time.');
     if (toLead(f.remind) > 0 || f.remind === '0') askToNotify();
+    if (old?.plan && !repeat) { const [m, x] = saveEvent(old.plan, { ...old.plan, start, end, remind: toLead(f.remind) }, false); return change(x, m); } // the time comes from a plan
     change(setBlock(plans, f.d, f.id, { start, end, remind: toLead(f.remind) }, repeat));
   };
   return (
@@ -70,7 +71,7 @@ function Form({ ask, data, today, onClose, onNew }) {
       {f.remind !== 'off' && !device.on && <p className="soft">To get this when the site is closed, turn on reminders in Settings.</p>}
       <div className="clash" role="alert">{hit.length > 0 && <><p>This overlaps with {hit.map(b => `${b.task.name} (${span(b)})`).join(' and ')}.</p>{slot !== null ? <button type="button" className="chip" onClick={() => put({ start: hm(slot), end: hm(slot + long) })}>Use {hm(slot)}–{hm(slot + long)} instead</button> : <p>There is no other gap that long left on this day.</p>}</>}{note && <p>{note}</p>}</div>
       <div className="row end">
-        {old && !ask.move && <div className="undo"><button type="button" className="text-link" disabled={busy} onClick={() => change(clearBlock(plans, f.d, f.id))}>{old.repeat ? 'Clear this day' : 'Clear time'}</button>{old.repeat && <button type="button" className="text-link" disabled={busy} onClick={() => change(clearBlock(plans, f.d, f.id, true))}>Clear from here on</button>}</div>}
+        {old && !ask.move && <div className="undo"><button type="button" className="text-link" disabled={busy} onClick={() => { if (!old.plan) return change(clearBlock(plans, f.d, f.id)); const [m, x] = dropEvent(old.plan); change(x, m); }}>{old.repeat ? 'Clear this day' : 'Clear time'}</button>{old.repeat && <button type="button" className="text-link" disabled={busy} onClick={() => change(clearBlock(plans, f.d, f.id, true))}>Clear from here on</button>}</div>}
         <Button type="button" label="Cancel" onClick={() => onClose()} /><Button type="submit" variant="primary" isLoading={busy} label={hit.length ? 'Schedule anyway' : old ? 'Save time' : 'Schedule task'} />
       </div>
     </form>
@@ -97,7 +98,7 @@ export function Timeline({ data, date, today, draft = [], onAsk }) {
     const g = grab.current; if (!g) return; const start = place(e); grab.current = null; if (!dragged.current) return;
     if (start === g.b.start) return setDrag(null);
     const end = start + g.b.end - g.b.start, hit = clashes(saved, start, end, g.b.id);
-    try { const [m, x] = g.b.event ? saveEvent(g.b, { ...g.b, start, end }, false) : [date.slice(0, 7), setBlock(plans, date, g.b.id, { start, end, remind: g.b.remind })]; await merge('plan-' + m, x); toast({ body: `${g.b.task.name} moved to ${hm(start)}–${hm(end)}${hit.length ? `. It overlaps with ${hit[0].task.name}` : ''}.` }); }
+    try { const [m, x] = g.b.event || g.b.plan ? saveEvent(g.b.plan || g.b, { ...(g.b.plan || g.b), start, end }, false) : [date.slice(0, 7), setBlock(plans, date, g.b.id, { start, end, remind: g.b.remind })]; await merge('plan-' + m, x); toast({ body: `${g.b.task.name} moved to ${hm(start)}–${hm(end)}${hit.length ? `. It overlaps with ${hit[0].task.name}` : ''}.` }); }
     catch (x) { toast({ type: 'error', body: failure(x) }); } finally { setDrag(null); }
   };
   return (
@@ -112,7 +113,7 @@ export function Timeline({ data, date, today, draft = [], onAsk }) {
             const st = b.draft ? 'Suggested' : blockState(logs, date, today, b), Tag = past || b.draft ? 'div' : 'button';
             return <Tag key={b.id + (b.draft ? '-s' : '')} type={Tag === 'button' ? 'button' : undefined} className="block" data-cat={catOf(b.task)} data-st={st} data-short={b.end - b.start < 45 || undefined} data-drag={drag?.id === b.id || undefined}
               style={{ top: top(b.start), height: y(b.end - b.start), left: `${b.lane / b.of * wide}%`, width: `${wide / b.of}%` }}
-              {...(Tag === 'button' && { onPointerDown: e => down(e, b), onPointerMove: move, onPointerUp: drop, onPointerCancel: () => { grab.current = null; setDrag(null); }, onClick: () => { if (!dragged.current) onAsk({ date, ...(b.event ? { event: b.id } : { id: b.id }) }); dragged.current = false; }, 'aria-label': `${b.task.name}, ${hm(b.start)} to ${hm(b.end)}, ${st}. Change time.` })}>
+              {...(Tag === 'button' && { onPointerDown: e => down(e, b), onPointerMove: move, onPointerUp: drop, onPointerCancel: () => { grab.current = null; setDrag(null); }, onClick: () => { if (!dragged.current) onAsk({ date, ...(b.event ? { event: b.id } : b.plan ? { event: b.plan.id } : { id: b.id }) }); dragged.current = false; }, 'aria-label': `${b.task.name}, ${hm(b.start)} to ${hm(b.end)}, ${st}. Change time.` })}>
               <strong>{b.task.name}</strong><span>{span(b)}</span><span className="block-st">{st}</span></Tag>;
           })}
           {real.map(e => <div key={e.id} className="real" data-cat={catOf(e)} style={{ top: top(e.start), height: Math.max(20, y(e.end - e.start)) }} title={`${e.name}: ${dur(e.min)} from ${hm(e.start)}`}><span className="sr">Actual: </span>{e.name}<span className="sr">, {dur(e.min)} from {hm(e.start)}</span></div>)}

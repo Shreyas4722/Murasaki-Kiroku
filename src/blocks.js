@@ -1,7 +1,7 @@
 /* Time blocks: when each daily task happens. Times are minutes after midnight IST. No page code here.
    Saved in the month's plan: blocks[date][task] is one day, slots[task][from] repeats from that date on. */
 import Days from './days.js';
-import { eventsOn, isTimed } from './events.js';
+import { eventsOn, isTimed, joined, ownTime } from './events.js';
 import { levelOf } from './stats.js';
 
 export const DAWN = 360, MORNING = 420, LATE = 1380, END = 1440, STEP = 15;
@@ -14,15 +14,13 @@ export const nowMin = () => Math.min(END - 1, Math.floor(END - Days.untilReset()
 const up = m => Math.ceil(m / STEP) * STEP;
 const month = d => d.slice(0, 7);
 
-export function blockOf(plans, d, id) {
-  const p = plans[month(d)], one = p?.blocks?.[d]?.[id];
-  if (one) return one.off ? null : { ...one, repeat: null };
-  const from = Object.keys(p?.slots?.[id] || {}).filter(k => k <= d && p.slots[id][k]).sort().at(-1), s = from && p.slots[id][from];
-  return !s || s.off || (s.days === 'week' && Days.weekday(d) > 4) ? null : { ...s, repeat: s.days };
+// When a task happens: the time of a plan that joined it, or its own.
+export function blockOf(plans, d, id, plan = joined(plans, d).get(id)) {
+  return plan ? { start: plan.start, end: plan.end, remind: plan.remind, repeat: null, plan } : ownTime(plans, d, id);
 }
 // Every timed thing on a date: daily tasks that have a time, and other plans.
-export const dayBlocks = (plans, d, off = Days.rests(plans)[d]) => Days.tasksOn(plans, d).map(task => ({ id: task.id, task, b: blockOf(plans, d, task.id) }))
-  .filter(x => x.b).map(({ id, task, b }) => ({ ...b, id, task, ...(off && { rest: off }) }))
+export const dayBlocks = (plans, d, off = Days.rests(plans)[d], with_ = joined(plans, d)) => Days.tasksOn(plans, d).map(task => ({ id: task.id, task, b: blockOf(plans, d, task.id, with_.get(task.id) || null) }))
+  .filter(x => x.b).map(({ id, task, b }) => ({ ...b, id, task, ...(off && !b.plan && { rest: off }) }))
   .concat(eventsOn(plans, d).filter(isTimed).map(e => ({ ...e, task: e }))).sort((a, b) => a.start - b.start || a.end - b.end);
 
 // Blocks that only touch, such as 09:00-10:00 and 10:00-11:00, do not clash.

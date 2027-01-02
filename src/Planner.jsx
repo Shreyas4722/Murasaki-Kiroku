@@ -82,17 +82,18 @@ function Form({ ask, data, today, onClose }) {
 
 const often = e => e.repeat === 'week' ? 'Weekly' : e.repeat === 'month' ? 'Monthly' : '';
 // Plans as a list with tick boxes. With showDate, each line says which day it is on.
-export function PlanList({ items, data, today, onAsk, showDate }) {
+export function PlanList({ items, data, today, onAsk, showDate, onToday, held }) {
   const toast = useToast(), busy = useRef(false);
-  const tick = async e => { if (busy.current) return; busy.current = true; const [m, x] = tickEvent(e, Date.now()); try { await data.merge('plan-' + m, x); } catch (err) { toast({ type: 'error', body: failure(err) }); } finally { busy.current = false; } };
-  return <ul className="plans">{items.map(e => <li key={e.id + e.date} data-done={!!e.doneAt || undefined}>
+  const tick = async e => { if (e.date === Days.today() && data.setStatus) return data.setStatus(e.id, e.doneAt ? 'undo' : 'done', e.date); if (busy.current) return; busy.current = true; const [m, x] = tickEvent(e, Date.now()); try { await data.merge('plan-' + m, x); } catch (err) { toast({ type: 'error', body: failure(err) }); } finally { busy.current = false; } };
+  return <ul className="plans">{items.map(e => <li key={e.id + e.date} data-done={!!e.doneAt || undefined} {...(onToday && { draggable: true, onDragStart: x => { held.id = null; held.plan = e; x.dataTransfer.setData('text/plain', e.name); x.dataTransfer.effectAllowed = 'move'; }, onDragEnd: () => { held.plan = null; } })}>
     <button type="button" className="check small" role="checkbox" aria-checked={!!e.doneAt} aria-label={`${e.name}, done`} onClick={() => tick(e)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" /></svg></button>
     <span><strong>{e.name}</strong><span className="meta">{showDate && <a className="when" href={`#/calendar/${e.date}/day`}>{e.date === Days.add(today, 1) ? 'Tomorrow' : fmt(e.date, { weekday: 'short', day: 'numeric', month: 'short' })}</a>}<span className="when">{isTimed(e) ? span(e) : 'Any time'}</span><Cat task={e} />{often(e) && <span>{often(e)}</span>}</span></span>
+    {onToday && <button type="button" className="text-link" aria-label={`Do ${e.name} today`} onClick={() => onToday(e)}>Do today</button>}
     {onAsk && !(e.doneAt && e.date < today) && <button type="button" className="text-link" aria-label={`${e.date < today ? 'Reschedule' : 'Change'} ${e.name}`} onClick={() => onAsk({ date: e.date, event: e.id })}>{e.date < today ? 'Reschedule' : 'Change'}</button>}
   </li>)}</ul>;
 }
 
-const open = b => b.event ? { event: b.id } : { id: b.id };
+const open = b => b.event ? { event: b.id } : b.plan ? { event: b.plan.id } : { id: b.id };
 const all = (plans, d) => [...dayBlocks(plans, d), ...eventsOn(plans, d).filter(e => !isTimed(e)).map(e => ({ ...e, task: e }))];
 const ended = (logs, d, today, b) => ['Completed', 'Finished'].includes(blockState(logs, d, today, b));
 

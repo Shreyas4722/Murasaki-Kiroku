@@ -9,7 +9,7 @@ import { tell } from './Music.jsx';
 import { toNext } from './Garden.jsx';
 import { PARTS, awake, cap, grow } from './garden.js';
 import { Backdrop, BackdropPicker, useBackdrop } from './Backdrop.jsx';
-import { eventsOn, saveEvent, tickEvent } from './events.js';
+import { eventsOn, saveEvent } from './events.js';
 import { CATS, catOf } from './stats.js';
 import { failure } from './useGoals.js';
 import { dur, nowMin } from './blocks.js';
@@ -31,7 +31,7 @@ const finishedParts = (a, b) => PARTS.filter(p => a < p.at && b >= p.at).map(p =
 function Length({ mode, onPick }) {
   return <div className="lengths" role="group" aria-label="Timer"><button type="button" className="chip" aria-pressed={!sprint(mode)} onClick={() => onPick('up')}>Count up</button>{SPRINTS.map(([w, b]) => { const k = `${w}/${b}`; return <button key={k} type="button" className="chip" aria-pressed={k === mode || (mode === 'pomo' && k === '25/5')} aria-label={`${dur(w)} of focus, then a ${b}-minute break`} onClick={() => onPick(k)}>{len(w)} + {b}</button>; })}<p className="soft">{sprint(mode) ? 'Focus, then a break. Breaks don’t count as focus time.' : 'Or choose a sprint: minutes of focus + minutes of break.'}</p></div>;
 }
-// A task just for today. It is kept as a plan without a time, so it never touches the streak.
+// A task just for today. It is kept as a plan without a time, so missing it never costs the streak.
 function NewTask({ data, today, onMade }) {
   const [name, setName] = useState(''), [cat, setCat] = useState('Study'), [note, setNote] = useState(''), [busy, setBusy] = useState(false), lock = useRef(false);
   const add = async e => {
@@ -39,16 +39,16 @@ function NewTask({ data, today, onMade }) {
     const id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), [m, x] = saveEvent(null, { name: n, cat, date: today, start: null, end: null, remind: null, repeat: null }, false, id, Date.now());
     try { await data.merge('plan-' + m, x); onMade(id); } catch (err) { setNote(failure(err)); } finally { lock.current = false; setBusy(false); }
   };
-  return <form className="new-focus" onSubmit={add} noValidate><h2>Something else</h2><div><input className="input" aria-label="New focus task" placeholder="Revise chapter four" maxLength={60} autoComplete="off" value={name} onChange={e => { setName(e.target.value); setNote(''); }} /><select className="input pick" aria-label="Category" value={cat} onChange={e => setCat(e.target.value)}>{CATS.map(k => <option key={k}>{k}</option>)}</select><Button type="submit" variant="primary" label="Start" isLoading={busy} /></div><p role="alert" className="note">{note}</p><p className="soft">Just for today. It grows your garden but doesn’t affect your streak.</p></form>;
+  return <form className="new-focus" onSubmit={add} noValidate><h2>Something else</h2><div><input className="input" aria-label="New focus task" placeholder="Revise chapter four" maxLength={60} autoComplete="off" value={name} onChange={e => { setName(e.target.value); setNote(''); }} /><select className="input pick" aria-label="Category" value={cat} onChange={e => setCat(e.target.value)}>{CATS.map(k => <option key={k}>{k}</option>)}</select><Button type="submit" variant="primary" label="Start" isLoading={busy} /></div><p role="alert" className="note">{note}</p><p className="soft">Just for today. Finishing it can cover a missed daily task, and leaving it never costs your streak.</p></form>;
 }
 
 export default function Focus({ data, stats, today, arg, setStatus, saving, failed, who = 'here' }) {
   const { plans, logs, ready } = data, list = Days.tasksOn(plans, today), extra = eventsOn(plans, today), open = [...list.filter(t => !Days.rec(logs, today, t.id).done), ...extra.filter(e => !e.doneAt)], task = (arg && [...list, ...extra].find(t => t.id === arg)) || null, id = task?.id;
-  const bg = useBackdrop(who), [made, setMade] = useState(''), [ending, setEnding] = useState(false);
+  const bg = useBackdrop(who), [made, setMade] = useState('');
   useEffect(() => { if (made && extra.some(e => e.id === made)) { setMade(''); location.hash = '#/focus/' + made; } });
   const [c, setC] = useState(read), [, tick] = useState(0), [won, setWon] = useState(''), title = useRef(null), begun = useRef('');
   const live = useRef(c), toast = useToast(), keep = v => { live.current = v; setC(v); try { sessionStorage.setItem(KEY, JSON.stringify(v)); } catch { /* storage is off */ } };
-  const mine = c.id === id && c.day === today ? c : { base: 0 }, ms = elapsed(mine, Date.now()), mode = c.mode || data.settings.focus?.mode || 'up', lap = sprint(mode), p = lap && cycle(ms, lap), rec = !id ? {} : task.event ? { done: task.doneAt, started: 1 } : Days.rec(logs, today, id);
+  const mine = c.id === id && c.day === today ? c : { base: 0 }, ms = elapsed(mine, Date.now()), mode = c.mode || data.settings.focus?.mode || 'up', lap = sprint(mode), p = lap && cycle(ms, lap), rec = !id ? {} : task.event ? { done: task.doneAt, started: task.startedAt } : Days.rec(logs, today, id);
   const pickMode = k => { keep(setMode({ ...live.current, mode }, k, Date.now())); data.merge('settings', { focus: { mode: k } }).catch(() => {}); };
   // Saves the minutes so far. The same entry is written again as it grows, so saving twice is harmless.
   const store = async (v, loud) => {
@@ -72,7 +72,7 @@ export default function Focus({ data, stats, today, arg, setStatus, saving, fail
   useEffect(() => { title.current?.focus(); setWon(w => w && w !== id ? '' : w); }, [id, ready]);
   const face = p ? shown(Math.ceil(p.left / 1000) * 1000) : shown(ms + (mine.bank || 0)), part = p ? p.part : (ms + (mine.bank || 0)) % 36e5 / 36e5, leg = p && mine.run ? `${mine.sid} ${mode} ${p.round} ${p.rest}` : '', legs = useRef('');
   useEffect(() => { const a = legs.current.split(' ').slice(0, 2).join(' '), b = leg.split(' ').slice(0, 2).join(' '); if (leg && legs.current && a === b && leg !== legs.current) tell('round'); legs.current = leg; }, [leg]);
-  const finish = async () => { const at = Date.now(); if (task.event) { if (ending) return; setEnding(true); try { const [k, x] = tickEvent(task, at); await data.merge('plan-' + k, x); } catch (e) { toast({ type: 'error', body: failure(e) }); return; } finally { setEnding(false); } } else if (!await setStatus(id, 'done', today, true)) return;
+  const finish = async () => { const at = Date.now(); if (!await setStatus(id, 'done', today, true)) return;
     { setWon(id); keep({ ...live.current, base: ms, run: 0, stop: at }); save.current(live.current, true); } };
   // The garden grows while you watch: the month so far, plus the minutes of the session that is running.
   const m = today.slice(0, 7), past = grow(logs, m, mine.sid).min, grown = past + (mine.sid ? Math.max(0, focused(mine, Date.now()) - (mine.off || 0)) / 6e4 : 0), whole = past + (mine.sid ? minutes(mine, Date.now()) : 0);
@@ -93,7 +93,7 @@ export default function Focus({ data, stats, today, arg, setStatus, saving, fail
         <h1 tabIndex={-1} ref={title}>{nameOn(logs, today, task)}</h1>
         {finished ? <><p role="status">{next ? 'Done. One stroke closer.' : 'Done. That was the last one today.'}{minutes({ ...mine, off: 0 }, Date.now()) > 0 && ` You focused for ${dur(minutes({ ...mine, off: 0 }, Date.now()))}.`}</p>{woke.length > 0 && <p className="woke">{cap(woke.length > 1 ? `${woke.slice(0, -1).join(', ')} and ${woke.at(-1)}` : woke[0])} woke up in your garden.</p>}{next ? <Button variant="primary" size="lg" label={`Next: ${nameOn(logs, today, next)}`} href={'#/focus/' + next.id} /> : <Button variant="primary" size="lg" label="Write today’s page" href="#/journal" />}</> : <>
           <div className="meta"><Cat task={task} />{!task.event && <Level task={task} />}<span>{toNext(grown)}</span></div>
-          <div className="row"><Button variant="primary" size="lg" label="Mark as done" isLoading={saving === id || ending} onClick={finish} /><Button size="lg" label={mine.run ? 'Pause' : 'Resume'} onClick={() => { tell('timer', !mine.run); if (!mine.run) return keep(mine.sid ? resume(mine) : fresh({ mode }, task, today)); keep(pause(mine)); save.current(live.current, true); }} /></div>
+          <div className="row"><Button variant="primary" size="lg" label="Mark as done" isLoading={saving === id} onClick={finish} /><Button size="lg" label={mine.run ? 'Pause' : 'Resume'} onClick={() => { tell('timer', !mine.run); if (!mine.run) return keep(mine.sid ? resume(mine) : fresh({ mode }, task, today)); keep(pause(mine)); save.current(live.current, true); }} /></div>
           <Length mode={mode} onPick={pickMode} />
           <p role="alert" className="note">{failed === id ? 'That didn’t save. Try again.' : ''}</p></>}
       </div>}

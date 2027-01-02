@@ -1,6 +1,45 @@
+// src/events.js
+var month = (d) => d.slice(0, 7);
+var day = (d) => +d.slice(8);
+var lastDay = (m) => day(days_default.add(days_default.nextMonth(m) + "-01", -1));
+var inMonth = (m, n) => `${m}-${String(Math.min(n, lastDay(m))).padStart(2, "0")}`;
+function occurs(e, d) {
+  if (e.gone || d < e.from || e.to && d >= e.to || e.only?.[d]?.off) return false;
+  if (e.repeat === "week") return (e.days || []).includes(days_default.weekday(d));
+  return e.repeat === "month" ? d === inMonth(month(d), day(e.from)) : d === e.from;
+}
+var view = (e, id, m, d) => ({ ...e, ...e.only?.[d] || {}, id, m, date: d, event: true, doneAt: e.done?.[d] || null, startedAt: e.began?.[d] || null, as: e.as?.[d] });
+var all = (plans) => Object.entries(plans).flatMap(([m, p]) => Object.entries(p?.events || {}).map(([id, e]) => [m, id, e]));
+var timed = (e) => typeof e.start === "number";
+var everyOn = (plans, d) => all(plans).filter(([, , e]) => occurs(e, d)).map(([m, id, e]) => view(e, id, m, d)).sort((a, b) => timed(b) - timed(a) || a.start - b.start || a.at - b.at);
+function ownTime(plans, d, id) {
+  const p = plans[month(d)], one = p?.blocks?.[d]?.[id];
+  if (one) return one.off ? null : { ...one, repeat: null };
+  const from = Object.keys(p?.slots?.[id] || {}).filter((k) => k <= d && p.slots[id][k]).sort().at(-1), s = from && p.slots[id][from];
+  return !s || s.off || s.days === "week" && days_default.weekday(d) > 4 ? null : { ...s, repeat: s.days };
+}
+var plain = (s) => s.trim().toLowerCase();
+function joined(plans, d, list = everyOn(plans, d)) {
+  const out = /* @__PURE__ */ new Map(), open2 = list.filter((e) => timed(e) && !e.doneAt);
+  if (!open2.length) return out;
+  const tasks = days_default.tasksOn(plans, d);
+  for (const e of open2) if (e.as && !out.has(e.as) && tasks.some((t) => t.id === e.as)) out.set(e.as, e);
+  for (const e of open2) {
+    if (e.as !== void 0 && e.as !== null || e.src) continue;
+    const t = tasks.find((x) => plain(x.name) === plain(e.name) && !out.has(x.id) && !ownTime(plans, d, x.id));
+    if (t) out.set(t.id, e);
+  }
+  return out;
+}
+function eventsOn(plans, d) {
+  const list = everyOn(plans, d), gone = new Set([...joined(plans, d, list).values()].map((e) => e.id));
+  return gone.size ? list.filter((e) => !gone.has(e.id)) : list;
+}
+var isTimed = timed;
+
 // src/days.js
 var Days = (() => {
-  const IST = 5.5 * 36e5, DAY = 864e5, LATE2 = 2 * 36e5, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14, EXAMS = 30, MEND_MIN = 25, MEND_FROM = 3;
+  const IST = 5.5 * 36e5, DAY = 864e5, LATE2 = 2 * 36e5, SKIPS = 2, RESTS = 2, TRIPS = 2, TRIP_DAYS = 14, EXAMS = 30, MEND_MIN = 25, MEND_FROM = 3, COVER_FROM = "2027-01-02";
   const india = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
   const key2 = (ms) => {
     const p = Object.fromEntries(india.formatToParts(ms).map((x) => [x.type, x.value]));
@@ -13,7 +52,11 @@ var Days = (() => {
   const nextMonth = (m) => add(m + "-28", 5).slice(0, 7);
   const prevMonth = (m) => add(m + "-01", -1).slice(0, 7);
   const untilReset = () => utc(add(today(), 1)) - IST - Date.now();
-  const tasksOn = (plans, d) => Object.entries(plans[d.slice(0, 7)]?.tasks || {}).filter(([, t]) => !t.gone && t.from <= d && (!t.to || d < t.to)).map(([id, t]) => ({ id, ...t })).sort((a, b) => a.at - b.at);
+  const repeats = (t, d) => {
+    const k = Object.keys(t.on || {}).filter((x) => x <= d && t.on[x]).sort().at(-1), v = k && t.on[k];
+    return Array.isArray(v) ? v : null;
+  };
+  const tasksOn = (plans, d) => Object.entries(plans[d.slice(0, 7)]?.tasks || {}).filter(([, t]) => !t.gone && t.from <= d && (!t.to || d < t.to) && (repeats(t, d)?.includes(weekday(d)) ?? true)).map(([id, t]) => ({ id, ...t })).sort((a, b) => a.at - b.at);
   const rec = (logs, d, id) => logs[d.slice(0, 7)]?.days?.[d]?.[id] || {};
   function rests(plans) {
     const out = {}, trips = {}, ones = {}, years = {}, exams = {};
@@ -36,6 +79,12 @@ var Days = (() => {
     if (r.started) return Date.now() - r.started > LATE2 ? "Delayed" : "On it";
     return "Pending";
   }
+  const most = (total) => Math.floor(total / 2);
+  function score(plans, logs, d) {
+    const list = tasksOn(plans, d), total = list.length, done = list.filter((t) => rec(logs, d, t.id).done).length, need = total - done;
+    const extra = need && d >= COVER_FROM ? eventsOn(plans, d).filter((e) => e.doneAt && key2(e.doneAt) === d).length : 0, covered = Math.min(need, extra, most(total));
+    return { total, done, covered, complete: total > 0 && done + covered === total };
+  }
   function evaluate(plans, logs) {
     const now = today(), days = {}, skips = {}, rest = rests(plans);
     const mends = {};
@@ -43,12 +92,12 @@ var Days = (() => {
     for (const p of Object.values(plans)) for (const t of Object.values(p.tasks || {}))
       if (!t.gone && (!first || t.from < first)) first = t.from;
     for (let d = first; d && d <= now; d = add(d, 1)) {
-      const list = tasksOn(plans, d), total = list.length;
+      const { total, done, covered, complete } = score(plans, logs, d);
       if (!total) continue;
-      const done = list.filter((t) => rec(logs, d, t.id).done).length, m = d.slice(0, 7);
+      const m = d.slice(0, 7);
       let state, mended;
       const can = lost && !mends[m] ? lost : null;
-      if (done === total) {
+      if (complete) {
         state = "complete";
         streak++;
         frozen = false;
@@ -73,7 +122,7 @@ var Days = (() => {
       if (d === now && can && !mended) repair = { ...can, focus: focusOn(logs, d), need: MEND_MIN };
       if (state === "complete" || state === "skip") lost = null;
       best = Math.max(best, streak);
-      days[d] = { state, done, total, streak, ...mended && { mended }, ...state === "rest" && { rest: rest[d] } };
+      days[d] = { state, done, total, streak, ...covered && { covered }, ...mended && { mended }, ...state === "rest" && { rest: rest[d] } };
     }
     return { days, skips, streak, best, frozen, first, rest, resting: days[now]?.state === "rest", repair, mended: days[now]?.mended || null };
   }
@@ -108,25 +157,9 @@ var Days = (() => {
     }
     return out;
   }
-  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS, EXAMS, isExam, off, MEND_MIN };
+  return { today, add, weekday, nextMonth, prevMonth, untilReset, tasksOn, repeats, score, most, rec, status, rests, evaluate, series, SKIPS, RESTS, TRIPS, TRIP_DAYS, EXAMS, isExam, off, MEND_MIN };
 })();
 var days_default = Days;
-
-// src/events.js
-var month = (d) => d.slice(0, 7);
-var day = (d) => +d.slice(8);
-var lastDay = (m) => day(days_default.add(days_default.nextMonth(m) + "-01", -1));
-var inMonth = (m, n) => `${m}-${String(Math.min(n, lastDay(m))).padStart(2, "0")}`;
-function occurs(e, d) {
-  if (e.gone || d < e.from || e.to && d >= e.to || e.only?.[d]?.off) return false;
-  if (e.repeat === "week") return (e.days || []).includes(days_default.weekday(d));
-  return e.repeat === "month" ? d === inMonth(month(d), day(e.from)) : d === e.from;
-}
-var view = (e, id, m, d) => ({ ...e, ...e.only?.[d] || {}, id, m, date: d, event: true, doneAt: e.done?.[d] || null });
-var all = (plans) => Object.entries(plans).flatMap(([m, p]) => Object.entries(p?.events || {}).map(([id, e]) => [m, id, e]));
-var timed = (e) => typeof e.start === "number";
-var eventsOn = (plans, d) => all(plans).filter(([, , e]) => occurs(e, d)).map(([m, id, e]) => view(e, id, m, d)).sort((a, b) => timed(b) - timed(a) || a.start - b.start || a.at - b.at);
-var isTimed = timed;
 
 // src/blocks.js
 var END = 1440;
@@ -138,14 +171,10 @@ var mins = (s) => {
 };
 var dur = (m) => [Math.floor(m / 60) && `${Math.floor(m / 60)} h`, m % 60 && `${m % 60} min`].filter(Boolean).join(" ") || "0 min";
 var nowMin = () => Math.min(END - 1, Math.floor(END - days_default.untilReset() / 6e4));
-var month2 = (d) => d.slice(0, 7);
-function blockOf(plans, d, id) {
-  const p = plans[month2(d)], one = p?.blocks?.[d]?.[id];
-  if (one) return one.off ? null : { ...one, repeat: null };
-  const from = Object.keys(p?.slots?.[id] || {}).filter((k) => k <= d && p.slots[id][k]).sort().at(-1), s = from && p.slots[id][from];
-  return !s || s.off || s.days === "week" && days_default.weekday(d) > 4 ? null : { ...s, repeat: s.days };
+function blockOf(plans, d, id, plan = joined(plans, d).get(id)) {
+  return plan ? { start: plan.start, end: plan.end, remind: plan.remind, repeat: null, plan } : ownTime(plans, d, id);
 }
-var dayBlocks = (plans, d, off = days_default.rests(plans)[d]) => days_default.tasksOn(plans, d).map((task) => ({ id: task.id, task, b: blockOf(plans, d, task.id) })).filter((x) => x.b).map(({ id, task, b }) => ({ ...b, id, task, ...off && { rest: off } })).concat(eventsOn(plans, d).filter(isTimed).map((e) => ({ ...e, task: e }))).sort((a, b) => a.start - b.start || a.end - b.end);
+var dayBlocks = (plans, d, off = days_default.rests(plans)[d], with_ = joined(plans, d)) => days_default.tasksOn(plans, d).map((task) => ({ id: task.id, task, b: blockOf(plans, d, task.id, with_.get(task.id) || null) })).filter((x) => x.b).map(({ id, task, b }) => ({ ...b, id, task, ...off && !b.plan && { rest: off } })).concat(eventsOn(plans, d).filter(isTimed).map((e) => ({ ...e, task: e }))).sort((a, b) => a.start - b.start || a.end - b.end);
 var isDone = (logs, d, b) => !!(b.event ? b.doneAt : days_default.rec(logs, d, b.id).done);
 
 // src/format.js
@@ -182,7 +211,7 @@ var listed = (list, most = 3) => {
 var planned = (plans, d) => eventsOn(plans, d).filter((e) => !e.doneAt).sort((a, b) => isTimed(b) - isTimed(a) || a.start - b.start);
 var count = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 function messages({ plans, logs, settings }, d = days_default.today(), now = nowMin()) {
-  const w = wants(settings), out = [], all2 = days_default.tasksOn(plans, d), left = open(plans, logs, d);
+  const w = wants(settings), out = [], all2 = days_default.tasksOn(plans, d), { covered, complete } = days_default.score(plans, logs, d), left = complete ? [] : open(plans, logs, d);
   const fresh = d.endsWith("-01") && !all2.length;
   const off = days_default.rests(plans)[d], ev = planned(plans, d);
   if (!off && at(w.morning, now)) {
@@ -192,7 +221,7 @@ function messages({ plans, logs, settings }, d = days_default.today(), now = now
   if ((off || !left.length) && !fresh && ev.length && at(w.morning, now)) out.push({ key: `${d} morning`, title: `${count(ev.length, "plan")} today`, body: `${listed(ev.map((e) => withTime(e, isTimed(e) && e)))}.`, to: `#/calendar/${d}/day` });
   if (!off && at(w.evening, now)) {
     if (fresh) out.push({ key: `${d} evening`, title: "No tasks set this month", body: "Set them tonight to start recording.", to: "#/goals" });
-    else if (left.length) out.push({ key: `${d} evening`, title: `${left.length} ${left.length === 1 ? "task" : "tasks"} left today`, body: `${listed(left.map((t) => withTime(t)))}.`, to: "#/", streak: true });
+    else if (left.length) out.push({ key: `${d} evening`, title: `${count(left.length - covered, "task")} left today`, body: `${covered ? "Still open: " : ""}${listed(left.map((t) => withTime(t)))}.${covered ? ` Plans cover ${covered} of them.` : ""}`, to: "#/", streak: true });
   }
   const [wd, wt] = w.week.split(" ");
   if (w.week && +wd === days_default.weekday(d) && at(wt, now)) {

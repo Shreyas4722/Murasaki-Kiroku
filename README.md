@@ -15,7 +15,7 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 | Achievements | Badges at 3, 7, 14, 30, 60 and 100 days, and **Milestones** such as 100 hours of Study, with a note once you reach them |
 | Settings | Your name, six themes, phone reminders, backups and your account |
 
-**Focus mode** shows one task and a timer, or sprints of 15 + 5, 25 + 5, 45 + 5, 60 + 10 and 90 + 15 minutes. You can start something new that is just for today; it never affects the streak. The background can be the garden or your own pictures, which stay in your browser and are never uploaded. The time you focus is saved. Pauses and rests don't count, and leaving the page pauses the timer. You can also add time by hand in the calendar's **Day** view.
+**Focus mode** shows one task and a timer, or sprints of 15 + 5, 25 + 5, 45 + 5, 60 + 10 and 90 + 15 minutes. You can start something new that is just for today; finishing it can cover a missed daily task, and missing it never costs the streak. The background can be the garden or your own pictures, which stay in your browser and are never uploaded. The time you focus is saved. Pauses and rests don't count, and leaving the page pauses the timer. You can also add time by hand in the calendar's **Day** view.
 
 **The garden** starts dark each month and wakes in 14 parts over 20 hours of focus. Only the focus timer grows it, and it is worked out from your saved sessions, so nothing extra is stored. Tap a part to see which session woke it. Each firefly is a day of your streak, up to 30. In summer and autumn the old tree turns green, then orange. The picture was made with AI for this project.
 
@@ -25,9 +25,9 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 
 **Patterns** need 21 days, and only appear when a difference is clearly larger than your usual ups and downs. They are worked out in your browser; nothing is sent anywhere.
 
-**Plans** are for anything outside your daily tasks: once, every week or every month, on any date up to five years ahead. They never affect your streak.
+**Plans** are for anything outside your daily tasks: once, every week or every month, on any date up to five years ahead. Missing one never hurts your streak; finishing one can help it (see the rules).
 
-**The backlog** holds things you want to do without a date. Drag one onto a day, or press Plan. A backlog item or goal step that you schedule stays linked to its plan: finish either and both are done, delete the plan and it goes back to waiting, miss it and you can plan it again. None of this affects your streak.
+**The backlog** holds things you want to do without a date. Drag one onto a day, or press Plan. A backlog item or goal step that you schedule stays linked to its plan: finish either and both are done, delete the plan and it goes back to waiting, miss it and you can plan it again. Missing any of it never hurts your streak.
 
 **Time blocking** is optional. Give a task a time for one day, every day or weekdays, drag it to move it, or let the site suggest free times. Overlaps give a warning. A time never changes a task's status or your streak, and its reminder appears on the page while the site is open, or on your phone with phone reminders on. No database update is needed.
 
@@ -38,6 +38,8 @@ Your personal record of growth. Set your tasks for the month, mark them every da
 ## Rules
 
 - Each day resets at 12 am IST.
+- Each plan you finish on its own day covers one daily task you missed, for up to half of that day's tasks. A covered task still counts as not done in your percentages. This applies from 2 January 2027.
+- A daily task can repeat every day, on chosen weekdays, or be just for today. A change counts from that day on.
 - You get 2 skips a month. A skip freezes your streak; without one, a missed day resets it.
 - You can also plan 2 rest days a month, and 2 holidays a year of 3 to 14 days, from the Calendar. For exams, mark single days or a whole period, up to 30 days a year. All of these freeze your streak without using a skip, stay out of your percentages and turn off reminders for daily tasks. Each must be chosen before the day begins. Finish everything anyway and the day counts as usual.
 - When a missed day ends a streak of 3 days or more, you can repair it the next day: finish every task and spend 25 minutes on the focus timer, in one go or several. Your streak comes back once both are done. This works once a month, and the missed day still counts as missed in your percentages.

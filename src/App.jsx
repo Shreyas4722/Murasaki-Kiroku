@@ -6,6 +6,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Dialog } from '@astryxdesign/core/Dialog';
 import { useToast } from '@astryxdesign/core/Toast';
 import Days from './days.js';
+import { eventsOn, markEvent } from './events.js';
 import useGoals, { failure } from './useGoals.js';
 import { DEFAULT, setLook } from './looks.js';
 import { Blossom, Loading, Page } from './parts.jsx';
@@ -70,22 +71,27 @@ export default function App({ store, account, who }) {
   }, [mended]);
   async function setStatus(id, what, day, quiet) {
     if (day !== Days.today()) { tick(n => n + 1); toast({ body: 'A new day has started, so your list has reset.' }); return false; }
-    const d = latest.current; if (lock.current || !d.ready || !Days.tasksOn(d.plans, day).some(t => t.id === id)) return false;
-    const r = Days.rec(d.logs, day, id), now = Date.now(), next = { pending: { started: null, done: null }, undo: { done: null }, on: { started: r.started || now, done: null }, done: { started: r.started || null, done: now } }[what];
-    const month = d.logs[day.slice(0, 7)] || {}, after = what === 'done' && Days.evaluate(d.plans, { ...d.logs, [day.slice(0, 7)]: { ...month, days: { ...month.days, [day]: { ...month.days?.[day], [id]: next } } } });
+    const d = latest.current; if (lock.current || !d.ready) return false;
+    const plan = eventsOn(d.plans, day).find(e => e.id === id); if (!plan && !Days.tasksOn(d.plans, day).some(t => t.id === id)) return false;
+    const r = plan ? { started: plan.startedAt, done: plan.doneAt } : Days.rec(d.logs, day, id), now = Date.now(), next = { pending: { started: null, done: null }, undo: { done: null }, on: { started: r.started || now, done: null }, done: { started: r.started || null, done: now } }[what];
+    const [to, change] = plan ? (([m, x]) => ['plan-' + m, x])(markEvent(plan, next)) : ['log-' + day.slice(0, 7), { days: { [day]: { [id]: next } } }];
+    const month = d.logs[day.slice(0, 7)] || {}, whole = plan && d.plans[plan.m], own = whole?.events[id];
+    const after = what === 'done' && (plan ? Days.evaluate({ ...d.plans, [plan.m]: { ...whole, events: { ...whole.events, [id]: { ...own, done: { ...own.done, [day]: now } } } } }, d.logs)
+      : Days.evaluate(d.plans, { ...d.logs, [day.slice(0, 7)]: { ...month, days: { ...month.days, [day]: { ...month.days?.[day], [id]: next } } } }));
     const told0 = told.current; if (after?.mended) told.current = after.mended.d;
     lock.current = true; setSaving(id); setFailed('');
-    try { await merge('log-' + day.slice(0, 7), { days: { [day]: { [id]: next } } }); }
+    try { await merge(to, change); }
     catch (e) { told.current = told0; setFailed(id); toast({ type: 'error', body: failure(e) }); return false; }
     finally { lock.current = false; setSaving(''); }
     if (what !== 'done') return true;
-    if (!Days.tasksOn(d.plans, day).every(t => t.id === id || Days.rec(d.logs, day, t.id).done)) { if (!quiet) toast({ body: `${pick(PRAISE)} ${pick(PUSH)}` }); return true; }
+    const full = after.days[day]; // celebrate once, when the day becomes complete
+    if (full?.state !== 'complete' || Days.evaluate(d.plans, d.logs).days[day]?.state === 'complete') { if (!quiet) toast({ body: `${pick(PRAISE)} ${pick(PUSH)}` }); return true; }
     const n = after.streak;
-    setParty({ title: after.mended && 'Streak repaired.', text: after.mended ? `Every task is done and your focus time is in, so your ${after.mended.streak} days are back. Your streak is now ${plural(n, 'day')}.` : `Every task for today is complete. Your streak is now ${plural(n, 'day')}. ${pick(PUSH)}`, badge: BADGES.find(b => b[0] === n) }); setTimeout(celebrate, 50);
+    setParty({ title: after.mended ? 'Streak repaired.' : full.covered ? 'Today counts.' : '', text: after.mended ? `Today is complete and your focus time is in, so your ${after.mended.streak} days are back. Your streak is now ${plural(n, 'day')}.` : full.covered ? `Your plans covered ${plural(full.covered, 'missed task')}, so today is complete. Your streak is now ${plural(n, 'day')}. ${pick(PUSH)}` : `Every task for today is complete. Your streak is now ${plural(n, 'day')}. ${pick(PUSH)}`, badge: BADGES.find(b => b[0] === n) }); setTimeout(celebrate, 50);
     return true;
   }
 
-  const props = { data, stats, today, arg: at.arg, sub: at.sub, saving, failed, setStatus, account, who, photoStore: store.photos, push: store.push }, View = PAGES[at.page];
+  const props = { data: { ...data, setStatus }, stats, today, arg: at.arg, sub: at.sub, saving, failed, setStatus, account, who, photoStore: store.photos, push: store.push }, View = PAGES[at.page];
   const banner = problem && <div className="banner" role="alert"><p>{problem}</p><Button label="Try again" onClick={retry} /></div>;
   return (
     <>

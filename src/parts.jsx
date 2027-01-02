@@ -26,22 +26,22 @@ export const Pct = ({ v }) => v === null ? '–' : <>{v}<small>%</small></>;
 // One small step backwards or forwards through days, weeks or months.
 export const Steps = ({ what, label, onStep, stop }) => <div className="steps"><Button isIconOnly variant="ghost" label={`Previous ${what}`} icon={<span aria-hidden="true">←</span>} onClick={() => onStep(-1)} /><strong aria-live="polite">{label}</strong><Button isIconOnly variant="ghost" label={`Next ${what}`} isDisabled={stop} icon={<span aria-hidden="true">→</span>} onClick={() => onStep(1)} /></div>;
 
-export function TaskCard({ task, rec, time, today, busy, failed, onSet, logs = {} }) {
+export function TaskCard({ task, rec, time, today, busy, failed, onSet, logs = {}, bonus, note: from, more, hold }) {
   const name = nameOn(logs, today, task);
   const st = Days.status(rec, today), done = !!rec.done, on = !done && !!rec.started;
   const note = busy ? 'Saving…' : failed ? 'Didn’t save. Try again.' : done ? `Done at ${clock(rec.done)}` : on ? `Started at ${clock(rec.started)}` : '';
   return (
-    <li className="task" data-done={done || undefined} data-on={on || undefined}>
+    <li className="task" data-done={done || undefined} data-on={on || undefined} {...hold}>
       <button type="button" className="check" role="checkbox" aria-checked={done} aria-label={`${name}, done`} onClick={() => onSet(task.id, done ? 'undo' : 'done', today)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" /></svg></button>
-      <div className="task-text"><strong>{name}</strong><div className="meta"><span className="status" data-st={st}>{st}</span>{time && <span className="when">{time}</span>}<Cat task={task} />{name !== task.name ? <span>Usually {task.name}</span> : <Level task={task} />}<span role="status">{note}</span></div></div>
-      {!done && <div className="task-act"><button type="button" className="chip" aria-pressed={on} onClick={() => onSet(task.id, on ? 'pending' : 'on', today)}>On it</button><a className="chip" href={'#/focus/' + task.id}>Focus</a></div>}
+      <div className="task-text"><strong>{name}</strong><div className="meta"><span className="status" data-st={st}>{st}</span>{time && <span className="when">{time}</span>}{from && <span>{from}</span>}<Cat task={task} />{bonus ? <span className="bonus">Bonus plan</span> : name !== task.name ? <span>Usually {task.name}</span> : <Level task={task} />}<span role="status">{note}</span></div></div>
+      {(!done || more) && <div className="task-act">{!done && <><button type="button" className="chip" aria-pressed={on} onClick={() => onSet(task.id, on ? 'pending' : 'on', today)}>On it</button><a className="chip" href={'#/focus/' + task.id}>Focus</a></>}{more}</div>}
     </li>
   );
 }
 
-const STATE = { complete: 'all done', skip: 'skip used', rest: 'rest day', missed: 'missed, streak reset', open: 'in progress' };
+const STATE = { complete: 'day complete', skip: 'skip used', rest: 'rest day', missed: 'missed, streak reset', open: 'in progress' };
 const away = kind => Days.isExam(kind) ? 'exam day' : 'rest day';
-export const say = (days, d, rest) => fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + (days[d] ? `${days[d].done} of ${days[d].total} done, ${days[d].repaired ? 'missed, streak repaired' : days[d].state === 'rest' ? away(days[d].rest) : STATE[days[d].state]}` : rest?.[d] ? `${away(rest[d])} planned` : 'no tasks set');
+export const say = (days, d, rest) => fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + (days[d] ? `${days[d].done} of ${days[d].total} done, ${days[d].covered ? `${days[d].covered} covered by plans, ` : ''}${days[d].repaired ? 'missed, streak repaired' : days[d].state === 'rest' ? away(days[d].rest) : STATE[days[d].state]}` : rest?.[d] ? `${away(rest[d])} planned` : 'no tasks set');
 // Arrow keys move between days in any grid of days.
 export const dayKeys = (e, moves, pick, box) => {
   const n = moves[e.key], d = e.target.dataset?.day; if (!n || !d) return;

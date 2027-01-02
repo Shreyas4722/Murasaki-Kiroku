@@ -24,7 +24,7 @@ export function rate(days, list) {
 }
 
 // 0 nothing done, 4 everything done; null when no tasks were set.
-export const heat = day => !day ? null : day.done === day.total ? 4 : !day.done ? 0 : day.done / day.total >= .7 ? 3 : day.done / day.total >= .4 ? 2 : 1;
+export const heat = day => !day ? null : day.done === day.total || day.state === 'complete' ? 4 : !day.done ? 0 : day.done / day.total >= .7 ? 3 : day.done / day.total >= .4 ? 2 : 1;
 
 export const perfectWeeks = days => Object.keys(days).filter(d => Days.weekday(d) === 0 && span(d, 7).every(x => days[x]?.state === 'complete')).length;
 export const badges = days => BADGES.map(([n, name, tier]) => ({ n, name, tier, on: Object.keys(days).find(d => days[d].streak >= n) || null }));
